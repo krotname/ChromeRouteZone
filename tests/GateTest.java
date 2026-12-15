@@ -36,6 +36,17 @@ public class GateTest {
         gate.activity("12345 procstate TOP seq 6",12345);
         gate.activity("12345 gone",12345);
         assert !gate.active();
+        // Wi-Fi can disappear and return while the same Chrome window stays on top.
+        gate.foreground(true);
+        long before = gate.generation();
+        gate.home(false);
+        assert !gate.active() && gate.generation()!=before;
+        gate.home(true);
+        assert gate.active() && gate.generation()==before+2;
+        gate.foreground(false);
+        gate.home(false);
+        gate.home(true);
+        assert !gate.active();
         assert Domains.parse("Example.ORG\nexample.org,cdn.example.com")
                 .equals(Arrays.asList("example.org","cdn.example.com"));
         for (String bad : new String[]{"", "a", "..com", "a.com;id","local.lan","1.2.3.4","https://x.org/path"}) {

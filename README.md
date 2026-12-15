@@ -1,10 +1,12 @@
 # RouteZone for Android
 
-**English** · [Русский](README.ru.md) · [Download APK](https://github.com/krotname/ChromeRouteZone/releases/latest/download/RouteZone-1.0.0.apk) · [Release notes](https://github.com/krotname/ChromeRouteZone/releases/latest)
+**English** · [Русский](README.ru.md) · [Download APK](https://github.com/krotname/ChromeRouteZone/releases/latest/download/RouteZone-1.1.0.apk) · [Release notes](https://github.com/krotname/ChromeRouteZone/releases/latest)
 
 RouteZone gives selected Chrome tabs the time zone of your home proxy exit. The Android clock and other domains keep the device time zone. It runs on the phone and needs no USB connection or desktop companion.
 
 ![Two tabs at the same instant, one using Android time and one using the exit time](docs/routezone.svg)
+
+**Check status** shows the last exit zone, Android time zone and scan counts. It never starts a background refresh. Use **Appearance** and **Language** to override the system defaults for this app. The domain field keeps unfinished edits when you rotate or resize the window. Only confirmed settings affect the worker.
 
 ## Before installing
 

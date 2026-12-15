@@ -1,10 +1,12 @@
 # RouteZone для Android
 
-[English](README.md) · **Русский** · [Скачать APK](https://github.com/krotname/ChromeRouteZone/releases/latest/download/RouteZone-1.0.0.apk) · [Описание выпуска](https://github.com/krotname/ChromeRouteZone/releases/latest)
+[English](README.md) · **Русский** · [Скачать APK](https://github.com/krotname/ChromeRouteZone/releases/latest/download/RouteZone-1.1.0.apk) · [Описание выпуска](https://github.com/krotname/ChromeRouteZone/releases/latest)
 
 Для выбранных доменов Chrome показывает часовой пояс домашнего прокси. На остальных сайтах и в Android сохраняется системный пояс. Компьютер и USB не нужны.
 
 ![Пример двух вкладок в один момент времени](docs/routezone.svg)
+
+Кнопка **Проверить статус** показывает последний пояс выхода, пояс Android и счётчики проверок. Фонового обновления экрана нет. В настройках можно выбрать язык и оформление приложения. При повороте и изменении размера окна сохраняется черновик доменов. Служба использует только подтверждённые настройки.
 
 ## Что понадобится
 
