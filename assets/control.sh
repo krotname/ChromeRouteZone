@@ -22,6 +22,8 @@ stop() {
         done
     done
     [ -z "$(worker)" ] || exit 5
+    # A stale status must never be reported as the result of the next launch.
+    su -g 2000 2000 -c "rm -f $d/state/state.json"
 }
 case "$1" in
     status)

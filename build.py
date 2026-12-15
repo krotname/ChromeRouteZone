@@ -22,7 +22,7 @@ def run(executable, *args):
 def build(work):
     classes = work / "classes"
     classes.mkdir()
-    run(BIN / "javac", "--release", 8, "-encoding", "UTF-8", "-d", work,
+    run(BIN / "javac", "--release", 17, "-encoding", "UTF-8", "-d", work,
         "src/Gate.java", "src/Domains.java", "tests/GateTest.java")
     run(BIN / "java", "-ea", "-cp", work, "io.github.krotname.routezone.GateTest")
     run(BIN / "javac", "--release", 17, "-encoding", "UTF-8", "-cp", ANDROID,

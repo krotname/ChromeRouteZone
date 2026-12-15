@@ -9,18 +9,21 @@ import java.util.function.Consumer;
 /** The two readers block in the kernel. No alarms, wake locks or interval jobs. */
 final class Events {
     private final Gate gate;
-    private final String gateway, hardware;
+    private final File homeFile;
+    private volatile String gateway = "", hardware = "";
+    private final FileObserver settings;
     private final List<Process> sources = new ArrayList<>();
     private final FileObserver packageObserver;
     private volatile boolean stopped;
 
     Events(Gate gate, File directory) throws Exception {
         this.gate = gate;
-        String[] home = Files.readAllLines(new File(directory,"home").toPath()).get(0).split(" ");
-        gateway = home[0];
-        hardware = home[1];
-        if (Route.number(gateway) < 0 || !hardware.matches("([0-9a-f]{2}:){5}[0-9a-f]{2}"))
-            throw new IOException("home");
+        homeFile = new File(directory,"home");
+        settings = new FileObserver(directory, FileObserver.MOVED_TO | FileObserver.DELETE | FileObserver.CLOSE_WRITE) {
+            public void onEvent(int event, String path) {
+                if ("home".equals(path)) gate.networkEvent();
+            }
+        };
         File apk = new File(System.getenv("CLASSPATH"));
         packageObserver = new FileObserver(apk, FileObserver.DELETE_SELF | FileObserver.MOVE_SELF) {
             public void onEvent(int event, String path) { System.exit(0); }
@@ -46,6 +49,7 @@ final class Events {
 
     void start(int uid) throws Exception {
         packageObserver.startWatching();
+        settings.startWatching();
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             stopped = true;
             for (Process p : sources) p.destroy();
@@ -58,7 +62,11 @@ final class Events {
                         && !line.startsWith("Deleted") && !line.contains("FAILED")) return;
                 gate.networkEvent();
             }
-        }, "/system/bin/ip","-4","monitor","address","route","rule","neigh");
+        // Keep the monitor tied to our stdin pipe even when Android kills the VM
+        // without running shutdown hooks. Only the child holds the stdout pipe.
+        }, "/system/bin/sh", "-c", "/system/bin/ip -4 monitor address route rule neigh </dev/null & "
+                + "net=$!; exec 1>&-; trap 'kill $net 2>/dev/null' EXIT; "
+                + "trap 'exit 0' TERM HUP; read -r unused");
         pipe("chrome-events", line -> {
             if (line.startsWith("Watching uid states")) {
                 try {
@@ -71,6 +79,11 @@ final class Events {
 
     boolean isHome() {
         try {
+            String[] home = Files.readAllLines(homeFile.toPath()).get(0).split(" ");
+            if (home.length!=2 || Route.number(home[0])<0
+                    || !home[1].matches("([0-9a-f]{2}:){5}[0-9a-f]{2}")) return false;
+            gateway=home[0];
+            hardware=home[1];
             String route = Exit.output("/system/bin/ip","-4","route","get","1.1.1.1");
             if (!route.contains(" via "+gateway+" dev wlan0 ")) return false;
             String neighbour = Exit.output("/system/bin/ip","-4","neigh","show",gateway,"dev","wlan0");

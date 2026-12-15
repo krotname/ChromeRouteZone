@@ -51,7 +51,7 @@ final class Exit {
     volatile String ip="",zone="",status="initial";
     volatile long checked,resolved;
     void clear(){zone="";ip="";resolved=checked=0;}
-    void observe(String value){
+    synchronized void observe(String value){
         if(!value.equals(ip)){clear();ip=value;}
     }
     static final String[] endpoints={
@@ -83,6 +83,18 @@ final class Exit {
         if(a.source==b.source||!a.ip.equals(b.ip))return "";
         if(!a.zone.isEmpty()&&!b.zone.isEmpty()&&!a.zone.equals(b.zone))return "";
         return a.zone.isEmpty()?b.zone:a.zone;
+    }
+    synchronized void remember(Record answer, String z) {
+        observe(answer.ip);
+        zone=z;resolved=checked=now();status="ok";
+    }
+    synchronized Exit snapshot() {
+        Exit copy=new Exit();
+        if (checked>0 && now()-checked < 90000 && !zone.isEmpty()) {
+            copy.ip=ip;copy.zone=zone;copy.checked=checked;
+            copy.resolved=resolved;copy.status="cached";
+        }
+        return copy;
     }
     void update() throws Exception {
         java.util.concurrent.CompletionService<Record> results=new java.util.concurrent.ExecutorCompletionService<>(pool);
@@ -116,15 +128,14 @@ final class Exit {
                     boolean conflict=false;
                     for(Record item:answers)if(item.source==0&&!item.ip.equals(answer.ip))conflict=true;
                     if(conflict)continue;
-                    observe(answer.ip);zone=z;resolved=checked=now();status="ok";return;
+                    remember(answer,z);return;
                 }
                 answers.add(answer);
             }
             if (answers.size()==2 && answers.get(0).source!=0 && answers.get(1).source!=0) {
                 String fallback = pair(answers.get(0),answers.get(1));
                 if (!fallback.isEmpty()) {
-                    observe(answers.get(0).ip);
-                    zone=fallback;resolved=checked=now();status="ok";return;
+                    remember(answers.get(0),fallback);return;
                 }
             }
             throw new IOException("no verified pair");

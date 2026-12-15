@@ -58,7 +58,7 @@ public final class Zone {
             if (current!=exit || !gate.active()) return;
             long delay=90000;
             try { current.update(); }
-            catch (Exception ex) { current.status=type(ex); delay=15000; }
+            catch (Exception ex) { current.status=type(ex); delay=current.checked==0?5000:15000; }
             synchronized(this) {
                 if (current==exit) next=Exit.now()+delay;
             }
@@ -69,8 +69,9 @@ public final class Zone {
         Exit old;
         synchronized(this) {
             old=exit;
-            exit=new Exit();
-            next=0;
+            // Keep a recent result only across a short app switch at home.
+            exit=gate.home()?old.snapshot():new Exit();
+            next=exit.checked==0?0:exit.checked+90000;
         }
         if (work!=null) work.cancel(true);
         old.cancel();
@@ -190,7 +191,10 @@ public final class Zone {
             int missed=0;
             long previous=-1;
             while (true) {
-                if (gate.takeNetworkEvent()) gate.home(events.isHome());
+                if (gate.takeNetworkEvent()) {
+                    boolean home=events.isHome();
+                    gate.home(home);
+                }
                 long epoch=gate.generation();
                 if (previous!=epoch) {
                     pause();
