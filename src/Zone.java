@@ -1,0 +1,228 @@
+package io.github.krotname.routezone;
+
+import java.io.*;
+import java.net.*;
+import java.util.*;
+import java.nio.channels.FileLock;
+import org.json.*;
+
+public final class Zone {
+    Route route;
+    final String dir;
+    final Map<String,Page> pages=new HashMap<>();
+    final java.util.concurrent.ExecutorService recent=java.util.concurrent.Executors.newFixedThreadPool(3);
+    final java.util.concurrent.ExecutorService background=java.util.concurrent.Executors.newFixedThreadPool(2);
+    final java.util.concurrent.atomic.AtomicInteger changed=new java.util.concurrent.atomic.AtomicInteger();
+    final java.util.concurrent.atomic.AtomicInteger reset=new java.util.concurrent.atomic.AtomicInteger();
+    volatile Exit exit=new Exit();
+    final File directory;
+    String status="starting",error="";
+    int cycle;
+    static final class Page {
+        final String id;
+        final java.util.concurrent.atomic.AtomicBoolean busy=new java.util.concurrent.atomic.AtomicBoolean();
+        volatile boolean retired;
+        volatile String host="",applied="",lastError="",appliedHost="";
+        volatile long due;
+        volatile int revision;
+        int failures;
+        Chrome socket;
+        Page(String id){this.id=id;}
+        void stop(){
+            Chrome c=socket;socket=null;
+            if(c!=null)c.close();
+            applied="";
+        }
+    }
+    Zone(String data,String state)throws Exception{directory=new File(data);dir=state;}
+    static String host(JSONObject entry){
+        try{
+            URI uri=new URI(entry.optString("url"));
+            if(!"https".equals(uri.getScheme())&&!"http".equals(uri.getScheme()))return "";
+            String h=uri.getHost().toLowerCase(Locale.ROOT);
+            return h.endsWith(".")?h.substring(0,h.length()-1):h;
+        } catch(Exception ex){return "";}
+    }
+    static String type(Throwable t){return t.getClass().getSimpleName();}
+    final Gate gate = new Gate();
+    final java.util.concurrent.ExecutorService refresh = java.util.concurrent.Executors.newSingleThreadExecutor();
+    java.util.concurrent.Future<?> work;
+    volatile long next;
+    int requests;
+
+    void refreshIfDue() {
+        if (Exit.now()<next || (work!=null && !work.isDone())) return;
+        Exit current=exit;
+        requests++;
+        work=refresh.submit(()->{
+            if (current!=exit || !gate.active()) return;
+            long delay=90000;
+            try { current.update(); }
+            catch (Exception ex) { current.status=type(ex); delay=15000; }
+            synchronized(this) {
+                if (current==exit) next=Exit.now()+delay;
+            }
+        });
+    }
+
+    void pause() {
+        Exit old;
+        synchronized(this) {
+            old=exit;
+            exit=new Exit();
+            next=0;
+        }
+        if (work!=null) work.cancel(true);
+        old.cancel();
+        releaseAll();
+        previousZone=previousFirst=error="";
+    }
+    void releaseAll(){
+        for(Page p:pages.values())retire(p);
+        pages.clear();
+    }
+    void retire(Page p){
+        p.retired=true;
+        if(p.busy.compareAndSet(false,true))p.stop();
+    }
+    String zone(){
+        Exit e=exit;
+        return gate.active()&&e.checked!=0&&Exit.now()-e.checked<300000?e.zone:"";
+    }
+    void schedule(Page p,boolean fast){
+        if(p.retired||!p.busy.compareAndSet(false,true))return;
+        (fast?recent:background).execute(()->{
+            int rev=p.revision;
+            String name=p.host;
+            String candidate=zone();
+            try{
+                if(p.retired)return;
+                // Reset on a hostname change before DNS or a stalled background tab can delay a direct page.
+                if(p.socket!=null&&!p.applied.isEmpty()&&(!p.applied.equals(candidate)||!name.equals(p.appliedHost))){
+                    p.socket.set("");p.stop();reset.incrementAndGet();
+                }
+                boolean proxy=!p.retired&&gate.active()&&!candidate.isEmpty()&&!name.isEmpty()&&route.proxy(name);
+                if(p.retired||rev!=p.revision||!candidate.equals(zone()))return;
+                if(!proxy){
+                    if(p.socket!=null){
+                        p.socket.set("");reset.incrementAndGet();p.stop();
+                    }
+                }else{
+                    if(p.socket==null)p.socket=new Chrome(p.id);
+                    if(p.retired||rev!=p.revision||!candidate.equals(zone())){p.stop();return;}
+                    if(!candidate.equals(p.applied)){
+                        p.socket.set(candidate);p.applied=candidate;p.appliedHost=name;changed.incrementAndGet();
+                    }else p.socket.call("Target.getTargetInfo",new JSONObject());
+                }
+                p.failures=0;p.lastError="";p.due=Exit.now()+90000;
+            }catch(Exception ex){
+                p.stop();p.lastError=type(ex);
+                p.due=Exit.now()+Math.min(180000L,5000L<<Math.min(6,p.failures++));
+            }finally{
+                if(p.retired)p.stop();
+                p.busy.set(false);
+                if(p.retired){if(p.busy.compareAndSet(false,true))p.stop();}
+                else if(rev!=p.revision||!candidate.equals(zone())){p.due=0;schedule(p,true);}
+            }
+        });
+    }
+    String previousZone="",previousFirst="";
+    void scan()throws Exception{
+        JSONArray entries=Chrome.list();cycle++;
+        String target=zone();
+        boolean routeChanged=!target.equals(previousZone);
+        boolean existing=!pages.isEmpty();
+        previousZone=target;
+        Set<String> seen=new HashSet<>();
+        error="";
+        int queued=0;
+        for(int i=0;i<entries.length();i++){
+            JSONObject t=entries.getJSONObject(i);
+            if(!"page".equals(t.optString("type")))continue;
+            String id=t.optString("id");if(!id.matches("[0-9]{1,12}"))continue;
+            seen.add(id);
+            String name=host(t);
+            Page p=pages.get(id);
+            boolean fresh=p==null;
+            if(fresh){p=new Page(id);pages.put(id,p);}
+            boolean moved=!p.host.equals(name);
+            boolean primary=seen.size()==1,foreground=primary&&!id.equals(previousFirst);
+            if(primary)previousFirst=id;
+            if(moved||routeChanged||foreground){
+                p.host=name;p.revision++;p.due=0;
+            }
+            if(target.isEmpty()&&p.applied.isEmpty())continue;
+            if(fresh&&name.isEmpty()&&p.applied.isEmpty()){p.due=Long.MAX_VALUE;continue;}
+            if(p.due>Exit.now()||p.busy.get())continue;
+            boolean fast=primary||!p.applied.isEmpty()||(!fresh&&moved)||(fresh&&existing&&!routeChanged);
+            if(fast)schedule(p,true);
+            else if(queued<2&&((java.util.concurrent.ThreadPoolExecutor)background).getQueue().size()<3){
+                schedule(p,false);queued++;
+            }
+        }
+        for(String id:new ArrayList<>(pages.keySet()))if(!seen.contains(id))retire(pages.remove(id));
+        status=target.isEmpty()?"waiting-zone":"running";
+    }
+    String prior="";
+    long lastWrite;
+    void save()throws Exception {
+        Exit e=exit;
+        int active=0,waiting=0;
+        for(Page p:pages.values()){if(!p.applied.isEmpty())active++;if(!p.lastError.isEmpty())waiting++;}
+        JSONObject s=new JSONObject().put("pid",android.os.Process.myPid()).put("uid",android.os.Process.myUid())
+            .put("status",status).put("home",gate.home()).put("requests",requests).put("geo",e.status).put("zone",e.zone)
+            .put("os",TimeZone.getDefault().getID()).put("active",active).put("retry",waiting)
+            .put("changed",changed.get()).put("reset",reset.get()).put("error",error).put("checked",e.checked);
+        String key=s.toString();if(prior.equals(key)&&Exit.now()-lastWrite<60000)return;
+        File temp=new File(dir,"state.next");
+        try(FileOutputStream stream=new FileOutputStream(temp)){
+            stream.write(s.put("cycles",cycle).put("at",System.currentTimeMillis()).toString().getBytes("UTF-8"));
+        }
+        if(!temp.renameTo(new File(dir,"state.json")))throw new IOException("state");
+        prior=key;lastWrite=Exit.now();
+    }
+    void run() throws Exception {
+        try (RandomAccessFile f=new RandomAccessFile(dir+"/agent.lock","rw");
+             FileLock lock=f.getChannel().tryLock()) {
+            if(lock==null) return;
+            Events events=new Events(gate,directory);
+            events.start(Chrome.uid);
+            int missed=0;
+            long previous=-1;
+            while (true) {
+                if (gate.takeNetworkEvent()) gate.home(events.isHome());
+                long epoch=gate.generation();
+                if (previous!=epoch) {
+                    pause();
+                    missed=0;
+                    previous=epoch;
+                }
+                if (!gate.active()) {
+                    status=gate.home()?"idle-chrome":"idle-away";
+                } else {
+                    if(route==null) route=new Route(directory.getPath());
+                    if (!gate.active() || gate.generation()!=epoch) continue;
+                    try {
+                        scan();
+                        missed=0;
+                        if (gate.active() && gate.generation()==epoch) refreshIfDue();
+                    } catch (Exception ex) {
+                        releaseAll();
+                        missed++;
+                        status="waiting-chrome";
+                        error=type(ex);
+                    }
+                }
+                save();
+                gate.await(epoch,missed==0?900:4000);
+            }
+        }
+    }
+
+    public static void main(String[] args)throws Exception {
+        if(android.os.Process.myUid()!=2000) throw new IOException("shell required");
+        Chrome.uid=Integer.parseInt(args[0]);
+        if (Chrome.uid<10000 || Chrome.uid>=100000) throw new IOException("Chrome UID");
+        new Zone(args[1],args[1]+"/state").run();
+    }
+}
