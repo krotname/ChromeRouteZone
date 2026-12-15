@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="224" viewBox="0 0 900 224" role="img" aria-labelledby="title">
+  <title id="title">Example with two Chrome tabs on the same phone at the same instant</title>
+  <rect width="900" height="224" rx="20" fill="#103b40"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="36" y="48" font-size="22" font-weight="600" fill="#f5faf9">RouteZone</text>
+    <text x="866" y="48" text-anchor="end" font-size="16" fill="#bdded7">Same phone · 15 January · 14:00 UTC</text>
+    <rect x="32" y="73" width="408" height="121" rx="14" fill="#215158"/>
+    <rect x="460" y="73" width="408" height="121" rx="14" fill="#d4f5e7"/>
+    <g fill="#f5faf9">
+      <text x="56" y="108" font-size="17">Direct tab · Android time</text>
+      <text x="56" y="166" font-size="44" font-weight="600">15:00</text>
+      <text x="218" y="160" font-size="18">Europe/Berlin</text>
+    </g>
+    <g fill="#103b40">
+      <text x="484" y="108" font-size="17">Selected tab · Exit time</text>
+      <text x="484" y="166" font-size="44" font-weight="600">09:00</text>
+      <text x="642" y="160" font-size="18">America/New_York</text>
+    </g>
+  </g>
+</svg>

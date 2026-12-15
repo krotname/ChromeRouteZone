@@ -1,0 +1,33 @@
+name: Android
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: 'platforms;android-36 build-tools;36.0.0'
+      - name: Check control scripts
+        run: |
+          sh -n assets/boot.sh
+          sh -n assets/control.sh
+      - name: Test and assemble unsigned APK
+        run: python3 build.py
+      - name: Verify package contents
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging build/RouteZone-unsigned.apk | grep "package: name='io.github.krotname.routezone'"
+          python3 tests/package_test.py
