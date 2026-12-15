@@ -1,0 +1,30 @@
+name: Android
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Select Java 21 and Android SDK 36
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Check control scripts
+        run: |
+          sh -n assets/boot.sh
+          sh -n assets/control.sh
+      - name: Test and assemble unsigned APK
+        run: python3 build.py
+      - name: Verify package contents
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging build/RouteZone-unsigned.apk | grep "package: name='io.github.krotname.routezone'"
+          python3 tests/package_test.py
