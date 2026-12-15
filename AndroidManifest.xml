@@ -1,9 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.github.krotname.routezone" android:versionCode="1" android:versionName="1.0.0">
+    package="io.github.krotname.routezone" android:versionCode="2" android:versionName="1.1.0">
     <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="36"/>
     <application android:label="RouteZone" android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:localeConfig="@xml/locales_config" android:resizeableActivity="true"
         android:icon="@drawable/icon" android:allowBackup="false" android:usesCleartextTraffic="false">
-        <activity android:name=".MainActivity" android:exported="true">
+        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>

@@ -29,6 +29,7 @@ case "$1" in
     status)
         [ -f "$hook" ] || { echo disabled; exit; }
         [ -n "$(worker)" ] || { echo stopped; exit; }
+        [ -s "$d/state/state.json" ] || { echo starting; exit; }
         exec su -g 2000 2000 -c "head -c 1024 $d/state/state.json"
         ;;
     disable)
