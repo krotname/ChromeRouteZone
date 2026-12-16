@@ -54,7 +54,7 @@ el('save').onclick=async()=>{
 async function inspect(){
     el('inspect').disabled=true;
     el('match').textContent='';
-        el('expected').textContent='';
+    el('expected').textContent='';
     el('clock').textContent='—';
     try{
         const [tab]=await api.tabs.query({active:true,currentWindow:true});
@@ -64,10 +64,11 @@ async function inspect(){
             func:()=>({host:location.hostname,zone:Intl.DateTimeFormat().resolvedOptions().timeZone,
                 offset:new Date().getTimezoneOffset()})
         });
+        const config=await stored();
+        // Check the active tab after every pending read and render without another await.
         const [after]=await api.tabs.query({active:true,currentWindow:true});
         if(after.incognito!==false||after.id!==tab.id||after.url!==tab.url||result.host!==new URL(tab.url).hostname)throw Error();
         const raw=el('snapshot').value.trim();
-        const config=await stored();
         let data;
         if(raw) {
             try{data=snapshot(JSON.parse(raw))}

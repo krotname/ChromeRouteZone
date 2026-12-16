@@ -60,6 +60,36 @@ for(const family of ['chrome','firefox','safari']){
     await el('inspect').onclick();
     assert.equal(calls,2);
     assert.deepEqual(saved,before);
+    // Exercise a late navigation while storage is still busy, including a privacy change.
+    const tab={id:5,incognito:false,url:'https://sub.example.org/private?q=secret'};
+    const getRules=api.storage.local.get;
+    function unavailable(){
+        assert.equal(el('clock').textContent,'—');
+        assert.equal(el('expected').textContent,'');
+        assert(!el('match').textContent.includes('example.org'));
+        assert(!el('inspect').disabled);
+        assert.deepEqual(saved,before);
+    }
+    for(const changed of [{id:9},{incognito:true},{incognito:undefined},{url:'https://example.net/'}]){
+        current=tab;
+        api.storage.local.get=async()=>{
+            current={...tab,...changed};
+            return getRules();
+        };
+        await el('inspect').onclick();
+        unavailable();
+    }
+    api.storage.local.get=getRules;
+    current=tab;
+    const execute=api.scripting.executeScript;
+    api.scripting.executeScript=async()=>{ throw new Error('site access revoked') };
+    await el('inspect').onclick();
+    unavailable();
+    api.scripting.executeScript=execute;
+    await el('inspect').onclick();
+    assert.equal(el('match').textContent,'example.org → A');
+    assert(!JSON.stringify(saved).includes('private'));
+    assert.deepEqual(saved,before);
     delete globalThis[family==='firefox'?'browser':'chrome'];
     console.log(family,'manifest and simulated local import, read, denial passed');
 }
