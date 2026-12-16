@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync, mkdtempSync, rmSync} from 'node:fs';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join,resolve} from 'node:path';
+import {symlinkSync} from 'node:fs';
 import {preview,profile,Session,domain,migrate,snapshot,explain} from '../portable/policy.ts';
 import {run,probe,sources} from '../portable/cli.mjs';
 
@@ -21,6 +22,10 @@ function command(args,code) {
     return o;
 }
 try {
+    const alias=join(tmp,'alias');
+    symlinkSync(resolve('portable'),alias,process.platform==='win32'?'junction':'dir');
+    assert.equal(execFileSync(process.execPath,[join(alias,'cli.mjs'),'--version'],
+        {encoding:'utf8',timeout:15000}).trim(),'1.0.0');
     assert.equal(fixture.cases.length,17);
     for (const rules of [base.rules,base.rules.toReversed()]) {
         const p=profile({...base,rules});

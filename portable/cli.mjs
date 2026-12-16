@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import {readFileSync, statSync} from 'node:fs';
-import {pathToFileURL} from 'node:url';
 import {profile, snapshot, explain, routeName, validZone} from './policy.ts';
 
 export const version='1.0.0';
@@ -77,7 +76,7 @@ export async function run(args, request=fetch) {
     } catch { /* Never echo filenames, IPs, URLs or transport errors. */ }
     return result(2,{});
 }
-if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+if(import.meta.main) {
     const args=process.argv.slice(2);
     const {code,output}=await run(args);
     process.exitCode=code;
