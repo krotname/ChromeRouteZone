@@ -1,9 +1,27 @@
-package io.github.krotname.routezone;
+package io.github.krotname.splittimezone;
 
 import java.util.Arrays;
 
 public class GateTest {
     public static void main(String[] args) throws Exception {
+        assert WirelessRules.LOOPBACK.equals("127.0.0.1");
+        assert WirelessRules.port("1024")==1024 && WirelessRules.port("65535")==65535;
+        for(String bad:Arrays.asList("0","1023","65536","-1024","abcd","1234 ","01024","1:2000","1234\n")){
+            try { WirelessRules.port(bad); throw new AssertionError("bad port"); }
+            catch(IllegalArgumentException expected){}
+        }
+        assert WirelessRules.code("000012");
+        assert !WirelessRules.code("12345") && !WirelessRules.code("1234567") && !WirelessRules.code(" 12345");
+        String addr="192.0.2.1";
+        String neighbor=addr+" dev wlan0 lladdr 02:00:00:00:11:22 STALE";
+        String saved=WirelessRules.fingerprint(addr,neighbor);
+        assert saved.equals(addr+" 02:00:00:00:11:22");
+        assert WirelessRules.matches(saved,WirelessRules.fingerprint(addr,neighbor.replace("STALE","REACHABLE")));
+        assert !WirelessRules.matches(saved,WirelessRules.fingerprint(addr,neighbor.replace("11:22","11:33")));
+        assert !WirelessRules.matches("","");
+        assert WirelessRules.fingerprint("192.0.2.2",neighbor).isEmpty();
+        assert WirelessRules.fingerprint(addr,neighbor.replace("wlan0","rmnet0")).isEmpty();
+        assert WirelessRules.fingerprint(addr,neighbor.replace("STALE","FAILED")).isEmpty();
         Gate gate = new Gate();
         assert gate.takeNetworkEvent();
         assert !gate.active();

@@ -1,4 +1,4 @@
-package io.github.krotname.routezone;
+package io.github.krotname.splittimezone;
 
 import android.app.*;
 import android.content.Intent;
@@ -19,7 +19,8 @@ public final class MainActivity extends Activity implements Control.Listener {
     private boolean ru, dark;
     private int surface, ink, faint, accent, tint, paper;
     private TextView status, detail;
-    private EditText domains;
+    private EditText domains,connectionPort;
+    private Switch mode;
     private String tr(String en,String other) { return ru ? other : en; }
     private int px(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private LinearLayout.LayoutParams wrap() { return new LinearLayout.LayoutParams(-1,-2); }
@@ -38,6 +39,8 @@ public final class MainActivity extends Activity implements Control.Listener {
         accent  = dark ? 0xff80e6cc : 0xff0c6055;
         tint    = dark ? 0xff21443f : 0xffdff3ed;
         Window win = getWindow();
+        win.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN |
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         win.setDecorFitsSystemWindows(false);
         int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                 | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
@@ -65,7 +68,7 @@ public final class MainActivity extends Activity implements Control.Listener {
         LinearLayout.LayoutParams icon = new LinearLayout.LayoutParams(px(40),px(40));
         icon.setMarginEnd(px(12));
         header.addView(logo,icon);
-        label(header,"RouteZone",26,ink,true);
+        label(header,"SplitTimeZone",26,ink,true);
         label(content,tr("Chrome time zones on home Wi-Fi","Часовые пояса Chrome в домашней сети"),15,faint,false);
         boolean wide = cfg.screenWidthDp >= 720 && cfg.fontScale <= 1.5f;
         LinearLayout row = column();
@@ -81,9 +84,29 @@ public final class MainActivity extends Activity implements Control.Listener {
         status = label(summary,"",20,ink,true);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         detail = label(summary,"",15,faint,false);
+        mode=new Switch(this);
+        mode.setText("Magisk (root)");
+        mode.setTextColor(ink);
+        mode.setChecked(rootMode());
+        mode.setMinHeight(px(48));
+        mode.setOnClickListener(v->{
+            if(WirelessService.started || getPreferences(0).getBoolean("rootActive",false)){
+                mode.setChecked(rootMode()); render("stop-first",false);return;
+            }
+            getPreferences(0).edit().putBoolean("magisk",mode.isChecked()).apply();
+            Control.clear();
+            recreate();
+        });
+        summary.addView(mode,wrap());
+        if(!rootMode()){
+            label(summary,tr("No root · enable Android Wireless debugging. Pair once, then save this Wi-Fi. The connection port can change. Leave it blank for automatic discovery.",
+                "Без root · включите беспроводную отладку Android. Сначала выполните сопряжение, затем сохраните сеть. Порт подключения может измениться. Оставьте поле пустым для автопоиска."),15,faint,false);
+            button(summary,tr("Pair this phone","Сопряжение на этом телефоне"),true,true,v->pairing());
+            connectionPort=number(summary,tr("Connection port (auto)","Порт подключения (авто)"),false);
+        }
         button(summary,tr("Check status","Проверить статус"),false,true,v->command("status",""));
         button(summary,tr("Resume saved settings","Включить с сохранёнными настройками"),false,true,v->command("resume",""));
-        button(summary,tr("Disable and remove startup","Остановить и убрать автозапуск"),false,true,v->command("disable",""));
+        button(summary,rootMode() ? tr("Disable and remove startup","Остановить и убрать автозапуск") : tr("Stop","Остановить"),false,true,v->command("disable",""));
         LinearLayout setup = card(right);
         TextView title = label(setup,tr("Proxied domains","Домены за прокси"),20,ink,true);
         label(setup,tr("One per line. Include only sites using the same exit. Subdomains inherit the rule.",
@@ -103,14 +126,14 @@ public final class MainActivity extends Activity implements Control.Listener {
         domains.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         setup.addView(domains,wrap());
         button(setup,tr("Use this Wi-Fi","Запомнить эту сеть"),true,true,v->configure());
-        label(setup,tr("Magisk required. The worker checks tabs only at home with Chrome in front. Stop it before uninstalling.",
-                "Нужен Magisk. Вкладки проверяются только дома, пока Chrome на экране. Перед удалением остановите службу."),14,faint,false);
+        label(setup,tr("The worker checks tabs only at home with Chrome in front. Stop it before uninstalling.",
+                "Вкладки проверяются только дома, пока Chrome на экране. Перед удалением остановите службу."),14,faint,false);
         LinearLayout options = card(wide ? left : right);
         label(options,tr("Preferences","Настройки"),18,ink,true);
         button(options,tr("Appearance","Оформление"),false,false,v->appearance());
         button(options,tr("Language","Язык")+" · EN / RU",false,false,v->language());
         LinearLayout about = card(right);
-        label(about,"RouteZone "+version(),16,ink,true);
+        label(about,"SplitTimeZone "+version(),16,ink,true);
         label(about,tr("Tab addresses stay on this phone. Exit checks share your exit IP with cleanip.io, ipinfo.io and ipwho.is.",
                 "Адреса вкладок остаются на телефоне. При проверке выхода cleanip.io, ipinfo.io и ipwho.is получают внешний IP."),14,faint,false);
         button(about,tr("Updates on GitHub","Обновления на GitHub"),false,false,v->open("/releases/latest"));
@@ -181,7 +204,7 @@ public final class MainActivity extends Activity implements Control.Listener {
 
     private void open(String suffix) {
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/krotname/ChromeRouteZone"+suffix)));
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/krotname/SplitTimeZone"+suffix)));
         } catch (android.content.ActivityNotFoundException e) {
             Toast.makeText(this,tr("No browser available","Браузер недоступен"),Toast.LENGTH_LONG).show();
         }
@@ -216,14 +239,87 @@ public final class MainActivity extends Activity implements Control.Listener {
             return;
         }
         new AlertDialog.Builder(this).setTitle(tr("Set home network?","Сохранить домашнюю сеть?"))
-            .setMessage(tr("Save the current gateway, enable startup through Magisk and allow local Chrome debugging for time zones?",
+            .setMessage(!rootMode()?tr("Allow local debugging of Chrome tabs on this Wi-Fi? Android keeps its own time zone. Exit checks use cleanip.io, ipinfo.io and ipwho.is.",
+                    "Разрешить локальную отладку вкладок Chrome в этой сети? Часовой пояс Android сохранится. Проверки IP через cleanip.io, ipinfo.io и ipwho.is.") : tr("Save the current gateway, enable startup through Magisk and allow local Chrome debugging for time zones?",
                     "Сохранить текущий шлюз, включить автозапуск через Magisk и разрешить локальную отладку Chrome для смены пояса?"))
             .setNegativeButton(android.R.string.cancel,null)
             .setPositiveButton(android.R.string.ok,(d,i)->command("apply",names)).show();
     }
 
+    private boolean rootMode() { return getPreferences(0).getBoolean("magisk",false); }
+
+    private EditText number(LinearLayout group,String hint,boolean password) {
+        EditText field=new EditText(this);
+        field.setHint(hint);
+        field.setTextColor(ink);
+        field.setHintTextColor(faint);
+        field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER |
+                (password?android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD:0));
+        field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(password?6:5)});
+        field.setSaveEnabled(false);
+        field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        group.addView(field,wrap());
+        return field;
+    }
+
+    private void pairing(){
+        if(WirelessService.started){render("stop-first",false);return;}
+        LinearLayout pane=column();
+        pane.setPadding(px(20),px(12),px(20),px(8));
+        pane.setBackgroundColor(surface);
+        label(pane,tr("In split screen open Developer options → Wireless debugging → Pair device with pairing code. Pairing authorizes debugging on this phone. Use only trusted Wi-Fi.",
+            "Откройте рядом в режиме разделённого экрана настройки разработчика → Беспроводная отладка → Подключить устройство с помощью кода. Сопряжение даёт права отладки телефона. Используйте только доверенную сеть."),15,ink,false);
+        EditText pairPort=number(pane,tr("Pairing port","Порт сопряжения"),false);
+        EditText code=number(pane,tr("Six-digit code","Код из шести цифр"),true);
+        ScrollView scroll=new ScrollView(this);
+        scroll.addView(pane);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(tr("Pair this phone","Сопряжение на этом телефоне"))
+            .setView(scroll).setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(tr("Pair","Подключить"),null).create();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.setOnDismissListener(d->code.getText().clear());
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            final int p;
+            try{p=WirelessRules.port(pairPort.getText().toString());}
+            catch(IllegalArgumentException ex){pairPort.setError("1024–65535");return;}
+            String value=code.getText().toString();
+            if(!WirelessRules.code(value)){code.setError(tr("Enter six digits","Введите шесть цифр"));return;}
+            dialog.dismiss();
+            Control.submit(getApplicationContext(),"pair",p+" "+value);
+        });
+    }
+
     private void command(String action,String names) {
-        Control.submit(getApplicationContext(),action,names);
+        if(rootMode()) {
+            if(WirelessService.started){render("stop-first",false);return;}
+            Control.submit(getApplicationContext(),action,names);
+            return;
+        }
+        Intent service=new Intent(this,WirelessService.class);
+        if(action.equals("status")){render(WirelessService.state,false);return;}
+        if(action.equals("disable")){
+            stopService(service);
+            render("disabled",false);
+            return;
+        }
+        if(!getPreferences(0).getBoolean("paired",false)){pairing();return;}
+        if(action.equals("apply"))service.putExtra("domains",names);
+        else if(!getPreferences(0).contains("home")){render("empty",false);return;}
+        String value=connectionPort.getText().toString().trim();
+        if(!value.isEmpty()){
+            try{service.putExtra("port",WirelessRules.port(value));}
+            catch(IllegalArgumentException e){connectionPort.setError("1024–65535");return;}
+        }
+        try{
+            startForegroundService(service);
+            render("starting",false);
+            if(checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0
+                    && !getPreferences(0).getBoolean("asked",false)){
+                getPreferences(0).edit().putBoolean("asked",true).apply();
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},1);
+            }
+        }catch(RuntimeException e){render("observe",false);}
     }
 
     @Override public void render(String value,boolean busy) {
@@ -232,9 +328,22 @@ public final class MainActivity extends Activity implements Control.Listener {
             b.setAlpha(busy?0.55f:1f);
         }
         domains.setEnabled(!busy);
+        mode.setEnabled(!busy);
         detail.setText(tr("Android time zone","Часовой пояс Android")+" · "+TimeZone.getDefault().getID());
         if (busy) { status.setText(tr("Checking…","Проверяю…")); return; }
+        int separator=value.indexOf(' ');
+        if(value.startsWith("pair-error ") || value.startsWith("port ") || value.startsWith("observe ")){
+            detail.append("\n"+value.substring(separator+1));
+            value=value.substring(0,separator);
+        }
         switch (value) {
+            case "stop-first": status.setText(tr("Stop the active mode first.","Сначала остановите активный режим.")); return;
+            case "paired": status.setText(tr("Paired. Now save this Wi-Fi.","Сопряжение выполнено. Теперь сохраните сеть.")); return;
+            case "pair-error": status.setText(tr("Pairing failed. Check the pairing port and get a new code.","Сопряжение не удалось. Проверьте порт сопряжения и получите новый код.")); return;
+            case "connecting": status.setText(tr("Connecting to this phone…","Подключение к телефону…")); return;
+            case "away": status.setText(tr("Paused outside home Wi-Fi","Пауза вне домашней сети")); return;
+            case "port": status.setText(tr("Check wireless debugging and its connection port, then resume.","Проверьте беспроводную отладку и порт подключения, затем включите снова.")); return;
+            case "observe": status.setText(tr("Cannot monitor Chrome. Check Chrome and resume.","Не удалось отслеживать Chrome. Проверьте браузер и включите снова.")); return;
             case "": status.setText(tr("Check the local service","Проверьте состояние службы")); return;
             case "disabled": status.setText(tr("Disabled","Отключено")); return;
             case "stopped": status.setText(tr("Stopped. Resume saved settings.","Служба остановлена. Включите её с сохранёнными настройками.")); return;

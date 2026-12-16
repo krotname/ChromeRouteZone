@@ -2,7 +2,7 @@
   <title id="title">Example with two Chrome tabs on the same phone at the same instant</title>
   <rect width="900" height="224" rx="20" fill="#103b40"/>
   <g font-family="system-ui, sans-serif">
-    <text x="36" y="48" font-size="22" font-weight="600" fill="#f5faf9">RouteZone</text>
+    <text x="36" y="48" font-size="22" font-weight="600" fill="#f5faf9">SplitTimeZone</text>
     <text x="866" y="48" text-anchor="end" font-size="16" fill="#bdded7">Same phone · 15 January · 14:00 UTC</text>
     <rect x="32" y="73" width="408" height="121" rx="14" fill="#215158"/>
     <rect x="460" y="73" width="408" height="121" rx="14" fill="#d4f5e7"/>

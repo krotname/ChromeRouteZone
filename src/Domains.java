@@ -1,4 +1,4 @@
-package io.github.krotname.routezone;
+package io.github.krotname.splittimezone;
 
 import java.util.*;
 

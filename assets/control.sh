@@ -3,12 +3,12 @@
 set -eu
 umask 077
 [ "$(id -u)" = 0 ] || exit 1
-d=/data/local/routezone
-hook=/data/adb/service.d/routezone.sh
+d=/data/local/splittimezone
+hook=/data/adb/service.d/splittimezone.sh
 worker() {
-    for pid in $(pidof routezone.worker || true); do
+    for pid in $(pidof splittimezone.worker || true); do
         [ "$(stat -c %u "/proc/$pid")" = 2000 ] || continue
-        [ "$(tr '\000' '\n' <"/proc/$pid/cmdline" | head -1)" = routezone.worker ] || continue
+        [ "$(tr '\000' '\n' <"/proc/$pid/cmdline" | head -1)" = splittimezone.worker ] || continue
         echo "$pid"
     done
 }
@@ -41,7 +41,7 @@ case "$1" in
     *) exit 1 ;;
 esac
 [ -d /data/adb/service.d ] || exit 2
-apk=$(cmd package path --user 0 io.github.krotname.routezone | sed -n 's/^package:\(\/data\/app\/[a-zA-Z0-9_.~=/+-]*\/base.apk\)$/\1/p')
+apk=$(cmd package path --user 0 io.github.krotname.splittimezone | sed -n 's/^package:\(\/data\/app\/[a-zA-Z0-9_.~=/+-]*\/base.apk\)$/\1/p')
 [ -f "$apk" ] || exit 2
 pin=$(sha256sum "$apk" | cut -d ' ' -f1)
 if [ ! -e "$d" ]; then

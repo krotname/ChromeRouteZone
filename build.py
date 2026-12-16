@@ -1,5 +1,6 @@
 """Build with the Android SDK and JDK 21. Never loads a signing key."""
 import hashlib
+from dependencies import dependencies
 import os
 from pathlib import Path
 import subprocess
@@ -22,23 +23,28 @@ def run(executable, *args):
 def build(work):
     classes = work / "classes"
     classes.mkdir()
+    jars, native = dependencies(work, OUT)
+    cp = os.pathsep.join(map(str, [ANDROID, *jars]))
     run(BIN / "javac", "--release", 17, "-encoding", "UTF-8", "-d", work,
-        "src/Gate.java", "src/Domains.java", "tests/GateTest.java")
-    run(BIN / "java", "-ea", "-cp", work, "io.github.krotname.routezone.GateTest")
-    run(BIN / "javac", "--release", 17, "-encoding", "UTF-8", "-cp", ANDROID,
-        "-d", classes, *sorted((ROOT / "src").glob("*.java")))
+        "src/Gate.java", "src/Domains.java", "src/WirelessRules.java", "tests/GateTest.java")
+    run(BIN / "java", "-ea", "-cp", work, "io.github.krotname.splittimezone.GateTest")
+    run(BIN / "javac", "--release", 17, "-encoding", "UTF-8", "-cp", cp,
+        "-d", classes, work / "AdbConnection.java", *sorted((ROOT / "src").glob("*.java")))
     run(BIN / "java", "-cp", TOOLS / "lib/d8.jar", "com.android.tools.r8.D8",
         "--release", "--min-api", 34, "--lib", ANDROID, "--output", work,
-        *sorted(classes.rglob("*.class")))
+        *jars, *sorted(classes.rglob("*.class")))
     run(TOOLS / "aapt2", "compile", "--dir", "res", "-o", work / "res.zip")
     raw = work / "raw.apk"
     run(TOOLS / "aapt2", "link", "-o", raw, "-I", ANDROID, "--manifest",
         "AndroidManifest.xml", "-A", "assets", work / "res.zip")
     with ZipFile(raw, "a") as apk:
-        apk.writestr(ZipInfo("classes.dex"), (work / "classes.dex").read_bytes(), ZIP_STORED)
-    result = OUT / "RouteZone-unsigned.apk"
-    run(TOOLS / "zipalign", "-f", "4", raw, result)
-    run(TOOLS / "zipalign", "-c", "4", result)
+        for dex in sorted(work.glob("classes*.dex")):
+            apk.writestr(ZipInfo(dex.name), dex.read_bytes(), ZIP_STORED)
+        for path, data in sorted(native.items()):
+            apk.writestr(ZipInfo(path), data, ZIP_STORED)
+    result = OUT / "SplitTimeZone-unsigned.apk"
+    run(TOOLS / "zipalign", "-P", "16", "-f", "4", raw, result)
+    run(TOOLS / "zipalign", "-P", "16", "-c", "4", result)
     print(hashlib.sha256(result.read_bytes()).hexdigest(), result.name)
 
 

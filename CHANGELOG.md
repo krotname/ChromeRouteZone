@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0 · 2026-12-16
+
+- Choose Wireless debugging for a local connection without root. Magisk remains available as a separate mode.
+- Pair on the phone and save a list of domains. Stop the foreground service from the notification or the app.
+- SplitTimeZone has a new Android package ID. This is a separate installation. Disable any previous worker before setting it up. Saved settings are not imported.
+
 ## 1.1.0 · 2026-12-15
 
 - Switch language and appearance inside the app. Use the two-column layout on wide windows.

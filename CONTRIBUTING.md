@@ -1,6 +1,6 @@
 # Build and test
 
-Use JDK 21, Python 3.10+ and Android SDK Platform 36 with Build Tools 36.0.0. Set JAVA_HOME and ANDROID_HOME. No Gradle daemon, downloaded libraries or signing credentials are needed for tests.
+Use JDK 21, Python 3.10+ and Android SDK Platform 36 with Build Tools 36.0.0. Set JAVA_HOME and ANDROID_HOME. The first build downloads the pinned libraries from JitPack and Maven Central and the matching AdbConnection source from GitHub. The local patch in `adb_patch.py` prevents an early connection acknowledgement from being lost on loopback. See [third-party sources and licenses](assets/notices/sources.txt). The build verifies each SHA-256 and keeps the archives in the local build directory. No signing credentials are needed for tests.
 
 ```sh
 sdkmanager "platforms;android-36" "build-tools;36.0.0"
@@ -8,7 +8,7 @@ python3 build.py
 python3 tests/package_test.py
 ```
 
-The output is `build/RouteZone-unsigned.apk`. Sign a development build with your own Android key and [apksigner](https://developer.android.com/tools/apksigner) before installing on a test device. Development builds cannot update official installs. Check official releases with `apksigner verify --verbose --print-certs RouteZone-1.1.0.apk`.
+The output is `build/SplitTimeZone-unsigned.apk`. Sign a development build with your own Android key and [apksigner](https://developer.android.com/tools/apksigner) before installing on a test device. Development builds cannot update official installs. Check official releases with `apksigner verify --verbose --print-certs SplitTimeZone-2.0.0.apk`.
 
 Release certificate SHA-256
 

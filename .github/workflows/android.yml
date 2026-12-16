@@ -29,5 +29,5 @@ jobs:
         run: python3 build.py
       - name: Verify package contents
         run: |
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging build/RouteZone-unsigned.apk | grep "package: name='io.github.krotname.routezone'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging build/SplitTimeZone-unsigned.apk | grep "package: name='io.github.krotname.splittimezone'"
           python3 tests/package_test.py
