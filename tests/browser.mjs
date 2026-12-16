@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
-for(const family of ['chrome','firefox']){
+for(const family of ['chrome','firefox','safari']){
     const path='../build/'+family+'/';
     const read=name=>readFileSync(new URL(path+name,import.meta.url),'utf8');
     const manifest=JSON.parse(read('manifest.json'));
     assert.deepEqual(manifest.permissions,['activeTab','scripting','storage']);
-    assert.equal(manifest.incognito,'not_allowed');
+    assert.equal(manifest.incognito,family==='safari'?undefined:'not_allowed');
+    for(const [size,name] of Object.entries(manifest.icons)){
+        const bytes=readFileSync(new URL(path+name,import.meta.url));
+        assert.equal(bytes.readUInt32BE(16),Number(size));
+        assert.equal(bytes.readUInt32BE(20),Number(size));
+    }
     for(const field of ['host_permissions','content_scripts','background','optional_permissions'])
         assert(!Object.hasOwn(manifest,field));
     assert.doesNotMatch(read('popup.mjs')+read('policy.mjs'),/\b(fetch|WebSocket|XMLHttpRequest|sendBeacon|innerHTML)\b/);
@@ -14,7 +19,7 @@ for(const family of ['chrome','firefox']){
     const fields=new Map([...read('popup.html').matchAll(/id="(\w+)"/g)].map(m=>[m[1],{}]));
     const el=id=>fields.get(id);
     el('snapshot').value='';
-    let current={id:5,url:'https://sub.example.org/private?q=secret'};
+    let current={id:5,incognito:false,url:'https://sub.example.org/private?q=secret'};
     let saved={},calls=0;
     const api={
         tabs:{query:async()=>[current]},
@@ -49,7 +54,9 @@ for(const family of ['chrome','firefox']){
     assert.deepEqual(saved,before);
     current={...current,incognito:true};
     await el('inspect').onclick();
-    current={id:6,url:'about:config'};
+    current={...current,incognito:undefined};
+    await el('inspect').onclick();
+    current={id:6,incognito:false,url:'about:config'};
     await el('inspect').onclick();
     assert.equal(calls,2);
     assert.deepEqual(saved,before);

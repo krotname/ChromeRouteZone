@@ -110,7 +110,7 @@ public final class Zone {
     }
     String zone(){
         Exit e=exit;
-        return gate.active()&&gate.generation()==acceptedEpoch&&e.checked!=0&&RoutePolicy.fresh(e.checked,Exit.now(),300000)?e.zone:"";
+        return RoutePolicy.currentZone(gate.active(),acceptedEpoch,gate.generation(),e.checked,Exit.now(),e.zone);
     }
     void schedule(Page p,boolean fast){
         if(p.retired||!p.busy.compareAndSet(false,true))return;

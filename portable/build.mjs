@@ -2,6 +2,7 @@
 import {stripTypeScriptTypes} from 'node:module';
 import {readFileSync,writeFileSync,mkdirSync,copyFileSync,chmodSync,existsSync} from 'node:fs';
 import {dirname,join} from 'node:path';
+import {icons} from './icons.mjs';
 import {version} from './cli.mjs';
 
 const read=file=>readFileSync(file,'utf8');
@@ -13,11 +14,13 @@ const dir=name=>{
     copyFileSync('LICENSE',path+'/LICENSE');
     return path;
 };
-for(const browser of ['chrome','firefox']) {
+for(const browser of ['chrome','firefox','safari']) {
     const dest=dir(browser);
     for(const file of ['popup.html','popup.css','popup.mjs'])
         copyFileSync('browser/'+file,dest+'/'+file);
     const manifest=JSON.parse(read('browser/manifest.json'));
+    icons(dest,manifest.icons);
+    if(browser==='safari') delete manifest.incognito; // Not supported by WebKit. Check tab before access.
     if(browser==='firefox') manifest.browser_specific_settings={
         gecko:{id:'splittimezone@krotname.github.io',strict_min_version:'140.0',
                data_collection_permissions:{required:['none']}}

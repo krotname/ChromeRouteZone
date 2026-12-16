@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.0 · 2026-12-17
+
+- Separate the current Android service state from the last Chrome scan. Invalidate results on network changes and expiry.
+- Test suffix rules offline and preview a profile for exit A without importing settings.
+- Keep Android on one verified exit. Model multiple exits in the portable tools.
+- CLI 1.1.0 adds the local migrate command and tests upgrades from 1.0.0.
+- Diagnostic prototypes 0.2.0 include Safari packaging and decline tabs with unknown private browsing state.
+
 ## 2.0.1 · 2026-12-16
 
 - Fix a startup crash on Samsung Galaxy Z Fold7 when Android sets up the system bars.

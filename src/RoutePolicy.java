@@ -37,6 +37,27 @@ public final class RoutePolicy {
                 s.substring(dot+1).matches("[0-9]+"))throw new IllegalArgumentException();
         return s;
     }
+    /** Resolve a legacy single-exit list in memory. Never reads or writes device settings. */
+    static RoutePolicy singleExit(List<String> domains) {
+        List<String[]> entries=new ArrayList<>();
+        for (String name:domains) entries.add(new String[]{name,"A"});
+        return new RoutePolicy(1,Collections.singletonList("A"),entries);
+    }
+
+    static String singleExitProfile(List<String> domains) {
+        RoutePolicy policy=singleExit(domains);
+        if (policy.rules.isEmpty()) throw new IllegalArgumentException();
+        StringJoiner list=new StringJoiner(",\n    ");
+        // domain() outputs STD3 ASCII only. Never interpolate unvalidated text.
+        for(String name:new TreeSet<>(policy.rules.keySet()))
+            list.add("{\"domain\":\""+name+"\",\"route\":\"A\"}");
+        return "{\"version\":1,\"routes\":[\"A\"],\"rules\":[\n    "+list+"\n]}";
+    }
+
+    static String currentZone(boolean active,long expected,long observed,long checked,long now,String zone) {
+        return active && expected==observed && checked>0 && fresh(checked,now,300000) ? zone : "";
+    }
+
     public RoutePolicy(int version,List<String> names,List<String[]> entries) {
         if(version!=1 || names.size()>256 || entries.size()>100000)throw new IllegalArgumentException();
         for(String name:names)

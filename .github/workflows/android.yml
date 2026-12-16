@@ -60,10 +60,16 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: node portable/build.mjs --bundle
-      - run: python3 portable/package.py
+      - run: |
+          python3 portable/package.py
+          python3 portable/upgrade_test.py
         if: runner.os != 'Windows'
-      - run: python portable/package.py
+      - name: Package and verify Windows upgrade from 1.0.0
         if: runner.os == 'Windows'
+        run: |
+          python portable/package.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python portable/upgrade_test.py
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: portable-${{ matrix.os }}
