@@ -1,6 +1,6 @@
 # SplitTimeZone for Android
 
-**English** · [Русский](README.ru.md) · [Roadmap](ROADMAP.md) · [Download APK](https://github.com/krotname/SplitTimeZone/releases/latest/download/SplitTimeZone-2.0.0.apk) · [Release notes](https://github.com/krotname/SplitTimeZone/releases/latest)
+**English** · [Русский](README.ru.md) · [Roadmap (RU)](ROADMAP.ru.md) · [Download APK](https://github.com/krotname/SplitTimeZone/releases/latest/download/SplitTimeZone-2.0.0.apk) · [Release notes](https://github.com/krotname/SplitTimeZone/releases/latest)
 
 SplitTimeZone gives selected Chrome tabs the time zone of your home proxy exit. The Android clock and other domains keep the device time zone. It runs on the phone and needs no USB connection or desktop companion.
 
