@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "SplitTimeZone · Diagnostics",
+  "version": "0.1.0",
+  "description": "Compare the selected tab clock with local domain rules. No background access or time changes.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "incognito": "not_allowed",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "SplitTimeZone"
+  }
+}

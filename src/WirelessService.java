@@ -121,7 +121,8 @@ public final class WirelessService extends Service {
         String ip=gateway(cm,n);
         if(ip.isEmpty() || (pending!=null && !n.equals(setupNetwork))){
             if(pending!=null) { pending=null; setupNetwork=null; }
-            reset("away");return;
+            NetworkCapabilities caps=n==null?null:cm.getNetworkCapabilities(n);
+            reset(caps!=null && caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)?"vpn":"away");return;
         }
         if(n.equals(network) && ip.equals(gateway))return;
         reset("connecting");

@@ -1,5 +1,7 @@
 # SplitTimeZone для Android
 
+[Командная строка](portable/README.md) · [Прототипы и результаты проверок](docs/platforms.ru.md)
+
 [English](README.md) · **Русский** · [План развития](ROADMAP.ru.md) · [Скачать APK](https://github.com/krotname/SplitTimeZone/releases/latest/download/SplitTimeZone-2.0.1.apk) · [Описание выпуска](https://github.com/krotname/SplitTimeZone/releases/latest)
 
 Для выбранных доменов Chrome показывает часовой пояс домашнего прокси. На остальных сайтах и в Android сохраняется системный пояс. Компьютер и USB не нужны.

@@ -7,6 +7,7 @@ final class Gate {
 
     synchronized void networkEvent() {
         checkNetwork = true;
+        generation++;
         notifyAll();
     }
 
@@ -42,7 +43,7 @@ final class Gate {
 
     synchronized long generation() { return generation; }
     synchronized boolean home() { return home; }
-    synchronized boolean active() { return home && top; }
+    synchronized boolean active() { return home && top && !checkNetwork; }
 
     // A zero timeout means an indefinite wait. Never miss a transition during a scan.
     synchronized void await(long seen, long activeDelay) throws InterruptedException {
