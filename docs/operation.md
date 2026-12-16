@@ -6,9 +6,9 @@ The default mode uses Android Wireless debugging. Pairing grants broad shell-lev
 
 The foreground service uses Android network events, reads the Wi-Fi gateway neighbour entry and watches process state changes to detect stable Chrome. Local service discovery runs for up to 20 seconds when finding the connection port. Only an address of this device is accepted. The service uses the local Android debugging transport to reach Chrome's standard socket. The app exposes no debugging listener, shell prompt or exported service.
 
-In Magisk mode the owner authorizes configuration and a startup script. The Java worker runs as the shell user and checks the Chrome socket peer UID. In both modes the app reads the tab list locally, matches top-level hosts and requests a time zone override. It does not request cookies, form contents or page text.
+In root mode (Magisk or KernelSU) the owner authorizes configuration and a startup script. The Java worker runs as the shell user and checks the Chrome socket peer UID. In both modes the app reads the tab list locally, matches top-level hosts and requests a time zone override. It does not request cookies, form contents or page text.
 
-Wireless mode saves settings and rules in private app storage. Magisk mode stores the home gateway IPv4 address and MAC address, rules and counters under `/data/local/splittimezone`. An optional administrator-managed binary policy in Magisk mode can make local DNS-based decisions. The ordinary domain list uses no DNS for matching. Active hosts and the exit IP are kept in memory. The app includes no analytics SDK.
+Wireless mode saves settings and rules in private app storage. Root mode stores the home gateway IPv4 address and MAC address, rules and counters under `/data/local/splittimezone`. An optional administrator-managed binary policy in Magisk mode can make local DNS-based decisions. The ordinary domain list uses no DNS for matching. Active hosts and the exit IP are kept in memory. The app includes no analytics SDK.
 
 ## Events and checks
 
@@ -29,4 +29,4 @@ Outside the home network or while Chrome is in the background the worker waits o
 
 In wireless mode, tap **Stop**, then forget SplitTimeZone in Android Wireless debugging. Disable wireless debugging if you no longer need it. Uninstalling removes private settings. After reboot or package replacement start the service manually.
 
-In Magisk mode, the startup file pins the installed APK digest. After an update, select **Resume saved settings** to authorize the new build. Use **Disable and remove startup** before uninstalling. This stops the worker and removes `/data/adb/service.d/splittimezone.sh`. Saved rules remain available if you re-enable it. For permanent removal also delete only the SplitTimeZone directory described above using your device's root file manager. If the app was removed first, remove its startup file as well.
+In root mode, the startup file pins the installed APK digest. After an update, select **Resume saved settings** to authorize the new build. Use **Disable and remove startup** before uninstalling. This stops the worker and removes `/data/adb/service.d/splittimezone.sh`. Saved rules remain available if you re-enable it. For permanent removal also delete only the SplitTimeZone directory described above using your device's root file manager. If the app was removed first, remove its startup file as well.

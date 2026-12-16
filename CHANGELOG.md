@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.1 · 2026-12-16
+
+- Fix a startup crash on Samsung Galaxy Z Fold7 when Android sets up the system bars.
+- Identify both Magisk and KernelSU in the root option.
+
 ## 2.0.0 · 2026-12-16
 
 - Choose Wireless debugging for a local connection without root. Magisk remains available as a separate mode.

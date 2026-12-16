@@ -8,7 +8,7 @@ python3 build.py
 python3 tests/package_test.py
 ```
 
-The output is `build/SplitTimeZone-unsigned.apk`. Sign a development build with your own Android key and [apksigner](https://developer.android.com/tools/apksigner) before installing on a test device. Development builds cannot update official installs. Check official releases with `apksigner verify --verbose --print-certs SplitTimeZone-2.0.0.apk`.
+The output is `build/SplitTimeZone-unsigned.apk`. Sign a development build with your own Android key and [apksigner](https://developer.android.com/tools/apksigner) before installing on a test device. Development builds cannot update official installs. Check official releases with `apksigner verify --verbose --print-certs SplitTimeZone-2.0.1.apk`.
 
 Release certificate SHA-256
 
