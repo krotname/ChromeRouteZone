@@ -2,6 +2,8 @@
 from hashlib import sha256
 from adb_patch import prepare_adb
 from pathlib import Path
+from time import sleep
+from urllib.error import HTTPError
 from urllib.request import urlopen
 from zipfile import ZipFile
 
@@ -25,6 +27,25 @@ ARTIFACTS = {
 }
 
 
+def download(name, url):
+    """Honor numeric Retry-After within a bounded CI budget."""
+    for delay in (5, 15, 30, None):
+        try:
+            with urlopen(url, timeout=90) as response:
+                return response.read(32 * 1024 * 1024)
+        except HTTPError as error:
+            error.close()
+            if error.code != 429 or delay is None:
+                raise
+            retry = error.headers.get("Retry-After")
+            if retry is not None:
+                if not retry.isdecimal() or int(retry) > 60:
+                    raise
+                delay = max(delay, int(retry))
+            print(f"HTTP 429 downloading {name}, retrying in {delay}s", flush=True)
+            sleep(delay)
+
+
 def dependencies(work, out):
     cache = out / "deps"
     cache.mkdir(exist_ok=True)
@@ -32,8 +53,7 @@ def dependencies(work, out):
     for name, (url, digest) in ARTIFACTS.items():
         file = cache / name
         if not file.exists():
-            with urlopen(url, timeout=90) as response:
-                data = response.read(32 * 1024 * 1024)
+            data = download(name, url)
             if sha256(data).hexdigest() != digest:
                 raise ValueError(f"Unexpected download for {name}")
             file.write_bytes(data)
