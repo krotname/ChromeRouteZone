@@ -1,6 +1,6 @@
 # SplitTimeZone for Android
 
-**English** · [Русский](README.ru.md) · [Roadmap (RU)](ROADMAP.ru.md) · [Download APK](https://github.com/krotname/SplitTimeZone/releases/latest/download/SplitTimeZone-2.0.0.apk) · [Release notes](https://github.com/krotname/SplitTimeZone/releases/latest)
+**English** · [Русский](README.ru.md) · [Roadmap (RU)](ROADMAP.ru.md) · [Download APK](https://github.com/krotname/SplitTimeZone/releases/latest/download/SplitTimeZone-2.0.1.apk) · [Release notes](https://github.com/krotname/SplitTimeZone/releases/latest)
 
 SplitTimeZone gives selected Chrome tabs the time zone of your home proxy exit. The Android clock and other domains keep the device time zone. It runs on the phone and needs no USB connection or desktop companion.
 
@@ -10,7 +10,7 @@ SplitTimeZone gives selected Chrome tabs the time zone of your home proxy exit. 
 
 ## Before installing
 
-Use the primary Android user on Android 14 or later, stable Google Chrome with its local debugging socket and home Wi-Fi on `wlan0` with an IPv4 gateway. Choose **Wireless debugging** for use without root or **Magisk** for an existing rooted installation. Both give sensitive debugging access. Only enable them on a trusted device and network.
+Use the primary Android user on Android 14 or later, stable Google Chrome with its local debugging socket and home Wi-Fi on `wlan0` with an IPv4 gateway. Choose **Wireless debugging** for use without root or **Root** for an existing Magisk or KernelSU installation. Both give sensitive debugging access. Only enable them on a trusted device and network.
 
 Your router must already send the listed domains and the exit checks through the same exit. SplitTimeZone does not configure a VPN, route traffic, change WebRTC or modify Android's time settings. One exit is supported at a time.
 
@@ -22,7 +22,7 @@ Your router must already send the listed domains and the exit checks through the
 4. Enter the proxied hostnames, one per line. For example, `example.org` includes `www.example.org`. Tap **Use this Wi-Fi** and allow notifications to see the stop button.
 5. Open Chrome and allow time for the first exit check. Reload a page if it cached the device zone. To inspect counters, use **Check status**. Opening SplitTimeZone backgrounds Chrome.
 
-With Magisk, switch on **Magisk (root)** before entering domains and skip pairing. Confirm the startup prompt. Stop the active mode before switching.
+With root, grant SplitTimeZone access in Magisk or KernelSU, then turn on **Root (Magisk / KernelSU)** and enter your domains. Skip pairing. Confirm the startup prompt. Stop the active mode before switching.
 
 | Phone state | What happens |
 | --- | --- |

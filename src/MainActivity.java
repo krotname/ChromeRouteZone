@@ -42,9 +42,6 @@ public final class MainActivity extends Activity implements Control.Listener {
         win.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN |
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         win.setDecorFitsSystemWindows(false);
-        int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-        win.getInsetsController().setSystemBarsAppearance(dark ? 0 : bars,bars);
         ScrollView scroll = new ScrollView(this);
         scroll.setId(101);
         scroll.setBackgroundColor(surface);
@@ -60,6 +57,13 @@ public final class MainActivity extends Activity implements Control.Listener {
         content.setPadding(px(16),px(16),px(16),px(24));
         scroll.addView(content,new FrameLayout.LayoutParams(-1,-2));
         setContentView(scroll);
+        // Some PhoneWindow implementations require an installed decor view.
+        WindowInsetsController controller = win.getInsetsController();
+        if (controller != null) {
+            int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            controller.setSystemBarsAppearance(dark ? 0 : bars, bars);
+        }
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         content.addView(header,wrap());
@@ -85,7 +89,7 @@ public final class MainActivity extends Activity implements Control.Listener {
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         detail = label(summary,"",15,faint,false);
         mode=new Switch(this);
-        mode.setText("Magisk (root)");
+        mode.setText("Root (Magisk / KernelSU)");
         mode.setTextColor(ink);
         mode.setChecked(rootMode());
         mode.setMinHeight(px(48));
@@ -240,8 +244,8 @@ public final class MainActivity extends Activity implements Control.Listener {
         }
         new AlertDialog.Builder(this).setTitle(tr("Set home network?","Сохранить домашнюю сеть?"))
             .setMessage(!rootMode()?tr("Allow local debugging of Chrome tabs on this Wi-Fi? Android keeps its own time zone. Exit checks use cleanip.io, ipinfo.io and ipwho.is.",
-                    "Разрешить локальную отладку вкладок Chrome в этой сети? Часовой пояс Android сохранится. Проверки IP через cleanip.io, ipinfo.io и ipwho.is.") : tr("Save the current gateway, enable startup through Magisk and allow local Chrome debugging for time zones?",
-                    "Сохранить текущий шлюз, включить автозапуск через Magisk и разрешить локальную отладку Chrome для смены пояса?"))
+                    "Разрешить локальную отладку вкладок Chrome в этой сети? Часовой пояс Android сохранится. Проверки IP через cleanip.io, ipinfo.io и ipwho.is.") : tr("Save the current gateway, enable startup with root and allow local Chrome debugging for time zones?",
+                    "Сохранить текущий шлюз, включить автозапуск через root и разрешить локальную отладку Chrome для смены пояса?"))
             .setNegativeButton(android.R.string.cancel,null)
             .setPositiveButton(android.R.string.ok,(d,i)->command("apply",names)).show();
     }
@@ -370,8 +374,8 @@ public final class MainActivity extends Activity implements Control.Listener {
                     +tr("\nExit checks · ","\nПроверки выхода · ")+s.getInt("requests"));
             if (s.optInt("retry")>0) detail.append(tr("\nPending tabs · ","\nВкладки в ожидании · ")+s.optInt("retry"));
         } catch (Exception e) {
-            status.setText(tr("No confirmation. Check Magisk access and Chrome, then check status.",
-                    "Нет подтверждения. Проверьте доступ Magisk, Chrome и статус службы."));
+            status.setText(tr("No confirmation. Check root access and Chrome, then check status.",
+                    "Нет подтверждения. Проверьте права root, Chrome и статус службы."));
         }
     }
 }

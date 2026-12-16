@@ -2,11 +2,17 @@
 from zipfile import ZipFile
 from xml.etree import ElementTree
 
+# Samsung PhoneWindow needs a decor view before querying the bar controller.
+with open("src/MainActivity.java", encoding="utf-8") as source:
+    activity = source.read()
+assert activity.index("setContentView(") < activity.index(".getInsetsController("), "install content before requesting system bars"
+
 manifest = ElementTree.parse("AndroidManifest.xml").getroot()
 a = "{http://schemas.android.com/apk/res/android}"
 app = manifest.find("application")
 assert manifest.get("package") == "io.github.krotname.splittimezone"
-assert manifest.get(a+"versionName") == "2.0.0"
+assert manifest.get(a+"versionName") == "2.0.1"
+assert manifest.get(a+"versionCode") == "4"
 assert {p.get(a+"name") for p in manifest.findall("uses-permission")} == {
     "android.permission." + s for s in ("ACCESS_NETWORK_STATE", "INTERNET", "FOREGROUND_SERVICE",
                                         "FOREGROUND_SERVICE_SPECIAL_USE", "POST_NOTIFICATIONS")}
