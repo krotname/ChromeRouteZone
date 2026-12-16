@@ -1,6 +1,6 @@
 # SplitTimeZone for Android
 
-[Portable CLI](portable/README.md) · [Experimental clients and validation (RU)](docs/platforms.ru.md)
+[Download CLI 1.0.0](https://github.com/krotname/SplitTimeZone/releases/tag/cli-v1.0.0) · [CLI usage](portable/README.md) · [Experimental clients and validation (RU)](docs/platforms.ru.md)
 
 **English** · [Русский](README.ru.md) · [Roadmap (RU)](ROADMAP.ru.md) · [Download APK](https://github.com/krotname/SplitTimeZone/releases/latest/download/SplitTimeZone-2.0.1.apk) · [Release notes](https://github.com/krotname/SplitTimeZone/releases/latest)
 
