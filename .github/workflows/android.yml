@@ -31,11 +31,16 @@ jobs:
           node portable/build.mjs
           node tests/browser.mjs
           python3 tests/power.py
+          python3 -m unittest discover -s tests -p test_download.py
           sh -n browser/safari.sh
       - name: Check control scripts
         run: |
           sh -n assets/boot.sh
           sh -n assets/control.sh
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: build/deps
+          key: android-artifacts-v1-${{ hashFiles('dependencies.py') }}
       - name: Test and assemble unsigned APK
         run: python3 build.py
       - name: Verify package contents
