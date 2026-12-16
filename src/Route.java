@@ -9,6 +9,7 @@ import org.json.*;
 
 final class Route {
     private final JSONObject rules;
+    private final RoutePolicy localRules;
     private final List<Match> ips, foreign, blocked;
     private final Map<String,Long> cache = new java.util.concurrent.ConcurrentHashMap<>();
     private interface Match { boolean contains(String v); }
@@ -126,13 +127,13 @@ final class Route {
             rules = new JSONObject();
             for (String key : Arrays.asList("strictExact","strict","exact","direct","dpi","forced","proxy"))
                 rules.put(key, new JSONArray());
-            for (String host : Domains.parse(new String(java.nio.file.Files.readAllBytes(
-                    new File(directory, "domains").toPath()), "UTF-8")))
-                rules.getJSONArray("proxy").put(host);
+            localRules=RoutePolicy.singleExit(Domains.parse(new String(java.nio.file.Files.readAllBytes(
+                    new File(directory, "domains").toPath()), "UTF-8")));
             ips = foreign = blocked = Collections.emptyList();
             return;
         }
         try(DataInputStream in=new DataInputStream(new BufferedInputStream(new FileInputStream(file)))){
+            localRules=null;
             rules=new JSONObject(new String(field(in),"UTF-8"));
             ips=decode(field(in));foreign=decode(field(in));blocked=decode(field(in));
             if(in.read()!=-1)throw new IOException("policy");
@@ -166,6 +167,10 @@ final class Route {
     }
     boolean proxy(String h){
         if(h.length()>253||!h.contains(".")||h.contains(":")||h.matches(".*\\.(local|lan|internal|localhost|home\\.arpa|invalid|test)"))return false;
+        if(localRules!=null){
+            try { return !localRules.match(h).isEmpty(); }
+            catch (IllegalArgumentException ignored) { return false; }
+        }
         if(number(h)>=0)return !local(h)&&exit(h);
         if(has("strictExact",h,false))return true;
         if(has("exact",h,false))return false;

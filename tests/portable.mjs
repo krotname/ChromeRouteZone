@@ -25,7 +25,7 @@ try {
     const alias=join(tmp,'alias');
     symlinkSync(resolve('portable'),alias,process.platform==='win32'?'junction':'dir');
     assert.equal(execFileSync(process.execPath,[join(alias,'cli.mjs'),'--version'],
-        {encoding:'utf8',timeout:15000}).trim(),'1.0.0');
+        {encoding:'utf8',timeout:15000}).trim(),'1.1.0');
     assert.equal(fixture.cases.length,17);
     for (const rules of [base.rules,base.rules.toReversed()]) {
         const p=profile({...base,rules});
@@ -89,6 +89,13 @@ try {
     for(const invalid of ['example.org..','evil@a.org','about:blank','chrome://settings','127.0.0.1'])assert.throws(()=>domain(invalid));
     console.log('S01-S06: model checks passed');
 
+    writeFileSync(path,'\uFEFFExample.org.\r\nsub.example.org');
+    assert.deepEqual(command(['migrate',path],0).profile,migrate('example.org\nsub.example.org'));
+    assert.equal(readFileSync(path,'utf8'),'\uFEFFExample.org.\r\nsub.example.org');
+    for (const invalid of ['', 'example.org\nEXAMPLE.ORG.', 'https://a.test']) {
+        writeFileSync(path,invalid);
+        assert.equal(command(['migrate',path],2).reason,'invalid_input');
+    }
     writeFileSync(path,JSON.stringify(base));
     writeFileSync(state,JSON.stringify(fixture.snapshot));
     let networkCalls=0;

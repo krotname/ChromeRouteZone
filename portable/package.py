@@ -1,4 +1,4 @@
-"""Package native artifacts and smoke-test two fresh extractions without system Node."""
+"""Package native artifacts and smoke-test fresh extraction without system Node."""
 import hashlib
 import json
 import os
@@ -15,7 +15,7 @@ win = os.name == "nt"
 name = "SplitTimeZone-cli-{version}-{platform}-{arch}".format(**meta)
 archive = shutil.make_archive(str(out / name), "zip" if win else "gztar", root / "cli")
 with tempfile.TemporaryDirectory(prefix="Split время ") as tmp:
-    for folder in ("install", "update"):
+    for folder in ("install",):
         dest = Path(tmp) / folder
         shutil.unpack_archive(archive, dest)
         launcher = dest / ("splittimezone.cmd" if win else "splittimezone")

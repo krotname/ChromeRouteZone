@@ -1,10 +1,14 @@
 # SplitTimeZone для Android
 
-[Скачать CLI 1.0.0](https://github.com/krotname/SplitTimeZone/releases/tag/cli-v1.0.0) · [Командная строка](portable/README.md) · [Прототипы и результаты проверок](docs/platforms.ru.md)
+[Скачать CLI 1.1.0](https://github.com/krotname/SplitTimeZone/releases/tag/cli-v1.1.0) · [Командная строка](portable/README.md) · [Прототипы и результаты проверок](docs/platforms.ru.md)
 
-[English](README.md) · **Русский** · [План развития](ROADMAP.ru.md) · [Скачать APK](https://github.com/krotname/SplitTimeZone/releases/latest/download/SplitTimeZone-2.0.1.apk) · [Описание выпуска](https://github.com/krotname/SplitTimeZone/releases/latest)
+[English](README.md) · **Русский** · [План развития](ROADMAP.ru.md) · [Скачать APK](https://github.com/krotname/SplitTimeZone/releases/download/v2.1.0/SplitTimeZone-2.1.0.apk) · [Описание выпуска](https://github.com/krotname/SplitTimeZone/releases/latest)
 
 Для выбранных доменов Chrome показывает часовой пояс домашнего прокси. На остальных сайтах и в Android сохраняется системный пояс. Компьютер и USB не нужны.
+
+**Версия 2.1.0** показывает текущую паузу отдельно от последней проверки. Домен из черновика можно проверить без сети. Кнопка «Показать список как выход A» открывает текст профиля v1. Его можно выделить и скопировать. При обновлении новый профиль автоматически не создаётся. Служба Android проверяет один выход. При загрузке страница может прочитать время до назначения пояса.
+
+[Условия распространения и приватность](docs/channels.ru.md)
 
 ![Пример двух вкладок в один момент времени](docs/splittimezone.svg)
 

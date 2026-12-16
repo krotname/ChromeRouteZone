@@ -142,14 +142,28 @@ public final class MainActivity extends Activity implements Control.Listener {
         result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         button(setup,tr("Test draft locally","Проверить черновик локально"),false,true,v->{
             try {
-                java.util.List<String[]> entries=new java.util.ArrayList<>();
-                for(String d:Domains.parse(domains.getText().toString())) entries.add(new String[]{d,"A"});
-                RoutePolicy rules=new RoutePolicy(1,java.util.Collections.singletonList("A"),entries);
+                RoutePolicy rules=RoutePolicy.singleExit(Domains.parse(domains.getText().toString()));
                 String match=rules.match(sample.getText().toString().trim());
                 result.setText(match.isEmpty()?tr("No matching rule","Нет совпадающего правила"):
                     tr("Matching rule · ","Совпало правило · ")+match);
             } catch(IllegalArgumentException invalid) {
                 result.setText(tr("Check the list and the test hostname","Проверьте список и тестовый домен"));
+            }
+        });
+        button(setup,tr("Preview list as exit A","Показать список как выход A"),false,true,v->{
+            try {
+                String profile=RoutePolicy.singleExitProfile(Domains.parse(domains.getText().toString()));
+                TextView view=new TextView(this);
+                view.setPadding(32,24,32,24);
+                view.setTextIsSelectable(true);
+                view.setText(profile);
+                ScrollView body=new ScrollView(this);
+                body.addView(view);
+                new AlertDialog.Builder(this)
+                    .setTitle(tr("Draft only · settings unchanged","Черновик · настройки не изменены"))
+                    .setView(body).setPositiveButton(android.R.string.ok,null).show();
+            } catch(IllegalArgumentException invalid) {
+                result.setText(tr("Check the domain list","Проверьте список доменов"));
             }
         });
         button(setup,tr("Use this Wi-Fi","Запомнить эту сеть"),true,true,v->configure());

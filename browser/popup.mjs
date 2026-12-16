@@ -58,14 +58,14 @@ async function inspect(){
     el('clock').textContent='—';
     try{
         const [tab]=await api.tabs.query({active:true,currentWindow:true});
-        if(tab.incognito || !/^https?:\/\//i.test(tab.url))throw Error();
+        if(tab.incognito!==false || !/^https?:\/\//i.test(tab.url))throw Error();
         const [{result}]=await api.scripting.executeScript({
             target:{tabId:tab.id,frameIds:[0]},
             func:()=>({host:location.hostname,zone:Intl.DateTimeFormat().resolvedOptions().timeZone,
                 offset:new Date().getTimezoneOffset()})
         });
         const [after]=await api.tabs.query({active:true,currentWindow:true});
-        if(after.id!==tab.id||after.url!==tab.url||result.host!==new URL(tab.url).hostname)throw Error();
+        if(after.incognito!==false||after.id!==tab.id||after.url!==tab.url||result.host!==new URL(tab.url).hostname)throw Error();
         const raw=el('snapshot').value.trim();
         const config=await stored();
         let data;

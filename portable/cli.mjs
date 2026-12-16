@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 import {readFileSync, statSync} from 'node:fs';
-import {profile, snapshot, explain, routeName, validZone} from './policy.ts';
+import {profile, snapshot, explain, routeName, validZone, migrate} from './policy.ts';
 
-export const version='1.0.0';
-const help='splittimezone check rules.json | explain rules.json HOST [--snapshot state.json] | probe ROUTE --sources sources.json [--json]';
-function read(file) {
+export const version='1.1.0';
+const help='splittimezone check rules.json | migrate domains.txt | explain rules.json HOST [--snapshot state.json] | probe ROUTE --sources sources.json [--json]';
+function text(file) {
     const stat=statSync(file);
     if (!stat.isFile() || stat.size>16777216) throw Error();
-    return JSON.parse(readFileSync(file,'utf8').replace(/^\uFEFF/,''));
+    return readFileSync(file,'utf8').replace(/^\uFEFF/,'');
 }
+const read=file=>JSON.parse(text(file));
 export function sources(raw, route) {
     if (!routeName(route) || !raw || !Object.hasOwn(raw,route)) throw Error();
     const list=raw[route];
@@ -53,6 +54,11 @@ export async function run(args, request=fetch) {
     try {
         if([undefined,'--help','--version'].includes(cmd) && file===undefined)
             return result(0,{reason:cmd==='--version'?'version':'help',version,help});
+        if(cmd==='migrate' && file && !rest.length) {
+            const next=migrate(text(file));
+            if (!next.rules.length) throw Error();
+            return result(0,{reason:'preview',profile:next});
+        }
         if(cmd==='probe' && rest.length===2 && rest[0]==='--sources') {
             out.source='probe';
             const urls=sources(read(rest[1]),file);
@@ -81,6 +87,7 @@ if(import.meta.main) {
     const {code,output}=await run(args);
     process.exitCode=code;
     if(args.includes('--json')) console.log(JSON.stringify(output));
+    else if(output.profile) console.log(JSON.stringify(output.profile,null,2));
     else if(output.reason==='help') console.log(help);
     else if(output.version) console.log(output.version);
     else (code===2 || code===4?console.error:console.log)(

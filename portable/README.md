@@ -1,4 +1,4 @@
-# SplitTimeZone CLI 1.0.0
+# SplitTimeZone CLI 1.1.0
 
 Extract the complete native archive into a new folder. Keep runtime/ beside the launcher.
 Check its SHA-256 against the release before running. Update by extracting into another
@@ -24,6 +24,16 @@ Punycode for portable profiles because browsers and Java use different IDNA vers
 The longest matching domain suffix wins. DIRECT and unmatched names keep SYSTEM.
 The example snapshot is fictional. Its age is evaluated as recorded, never as live proof.
 Only same-generation matched evidence under 300 seconds with a known zone qualifies.
+
+Preview a migration
+
+    ./splittimezone migrate domains.txt
+    ./splittimezone migrate domains.txt --json
+
+Use a UTF-8 list with one domain per line. Review the output before saving it to
+a new file. Plain output is a v1 profile with exit A. With --json it is in the
+profile field of the result object. Duplicate names and empty lists are rejected.
+No profile or pairing is copied automatically. Do not share the output publicly.
 
 Optional network check
 

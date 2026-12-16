@@ -43,6 +43,16 @@ public class PolicyTest {
         check(RoutePolicy.domain("b\u00fccher.example").equals("xn--bcher-kva.example"));
     }
     public static void main(String[] args)throws Exception {
+        RoutePolicy legacy=RoutePolicy.singleExit(Arrays.asList("example.org","sub.example.org"));
+        if(!legacy.match("cdn.sub.example.org").equals("sub.example.org") ||
+                !legacy.match("notexample.org").isEmpty()) throw new AssertionError();
+        String preview=RoutePolicy.singleExitProfile(Collections.singletonList("Example.org"));
+        if(!preview.contains("\"domain\":\"example.org\",\"route\":\"A\"")) throw new AssertionError();
+        for(long[] t:new long[][]{{1,1,1,1,300000,1},{1,1,1,1,300001,0},{0,1,1,1,2,0},
+                {1,2,1,1,2,0},{1,2,2,0,2,0},{1,2,2,3,2,0},{1,3,3,5,6,1}}) {
+            String got=RoutePolicy.currentZone(t[0]==1,t[1],t[2],t[3],t[4],"UTC");
+            if(!got.equals(t[5]==1?"UTC":"")) throw new AssertionError("legacy TTL or network");
+        }
         BufferedReader in=new BufferedReader(new InputStreamReader(System.in,"UTF-8"));
         String line;
         while((line=in.readLine())!=null) {

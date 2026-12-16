@@ -11,8 +11,8 @@ manifest = ElementTree.parse("AndroidManifest.xml").getroot()
 a = "{http://schemas.android.com/apk/res/android}"
 app = manifest.find("application")
 assert manifest.get("package") == "io.github.krotname.splittimezone"
-assert manifest.get(a+"versionName") == "2.0.1"
-assert manifest.get(a+"versionCode") == "4"
+assert manifest.get(a+"versionName") == "2.1.0"
+assert manifest.get(a+"versionCode") == "5"
 assert {p.get(a+"name") for p in manifest.findall("uses-permission")} == {
     "android.permission." + s for s in ("ACCESS_NETWORK_STATE", "INTERNET", "FOREGROUND_SERVICE",
                                         "FOREGROUND_SERVICE_SPECIAL_USE", "POST_NOTIFICATIONS")}
