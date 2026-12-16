@@ -2,20 +2,34 @@
 from zipfile import ZipFile
 from xml.etree import ElementTree
 
-manifest = ElementTree.parse("AndroidManifest.xml")
-assert not manifest.findall("uses-permission")
-assert not manifest.findall("application/service")
+manifest = ElementTree.parse("AndroidManifest.xml").getroot()
 a = "{http://schemas.android.com/apk/res/android}"
 app = manifest.find("application")
+assert manifest.get("package") == "io.github.krotname.splittimezone"
+assert manifest.get(a+"versionName") == "2.0.0"
+assert {p.get(a+"name") for p in manifest.findall("uses-permission")} == {
+    "android.permission." + s for s in ("ACCESS_NETWORK_STATE", "INTERNET", "FOREGROUND_SERVICE",
+                                        "FOREGROUND_SERVICE_SPECIAL_USE", "POST_NOTIFICATIONS")}
+service, = app.findall("service")
+assert service.get(a+"exported") == "false" and service.get(a+"name") == ".WirelessService"
+assert not app.findall("receiver") and not app.findall("provider") and not app.findall("activity-alias")
+assert app.get(a+"debuggable", "false") == "false"
+assert not service.findall("intent-filter")
 screen, = app.findall("activity")
 assert app.get(a+"resizeableActivity") == "true" and not screen.get(a+"screenOrientation")
 assert screen.get(a+"windowSoftInputMode") == "adjustResize"
 assert app.get(a+"allowBackup") == "false" and app.get(a+"usesCleartextTraffic") == "false"
 assert app.get(a+"localeConfig") == "@xml/locales_config"
 assert {item.get(a+"name") for item in ElementTree.parse("res/xml/locales_config.xml").getroot()} == {"ru","en"}
-with ZipFile("build/RouteZone-unsigned.apk") as apk:
+with ZipFile("build/SplitTimeZone-unsigned.apk") as apk:
     assert apk.testzip() is None
-    assert set(apk.namelist()) == {
+    jni = {f"lib/{abi}/lib{lib}.so" for abi in ("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+           for lib in ("conscrypt_jni", "spake2")}
+    notices = {f"assets/notices/{name}.txt" for name in
+               ("Apache-2.0", "adb-bsd", "adb-mit", "GPL-3.0", "spake", "spake-c", "conscrypt",
+                "conscrypt-license", "harmony", "netty", "bouncycastle", "sources")}
+    assert len(set(apk.namelist())) == len(apk.namelist())
+    assert set(apk.namelist()) == jni | notices | {
         "AndroidManifest.xml", "classes.dex", "res/drawable/icon.xml",
         "res/xml/locales_config.xml", "resources.arsc", "assets/boot.sh", "assets/control.sh"
     }

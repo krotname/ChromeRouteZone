@@ -1,4 +1,4 @@
-package io.github.krotname.routezone;
+package io.github.krotname.splittimezone;
 
 import android.os.FileObserver;
 import java.io.*;

@@ -1,4 +1,4 @@
-package io.github.krotname.routezone;
+package io.github.krotname.splittimezone;
 
 import android.net.LocalSocket;
 import android.net.LocalSocketAddress;
@@ -12,17 +12,33 @@ import org.json.*;
 final class Chrome implements Closeable {
     static int uid;
     static final SecureRandom random=new SecureRandom();
-    LocalSocket sock=new LocalSocket();
+    interface Transport {
+        Closeable open(Chrome target) throws Exception;
+        java.util.concurrent.Future<?> deadline(Chrome target);
+    }
+    private final Transport transport;
+    private Closeable channel;
+    private java.util.concurrent.Future<?> timeout;
+    private void begin() { if(transport!=null) timeout=transport.deadline(this); }
+    private void end() { if(timeout!=null) timeout.cancel(false); }
     InputStream in;
     OutputStream out;
     int seq;
     final int limit=4096*1024;
-    Chrome(String id) throws Exception {
+    Chrome(String id,Transport transport) throws Exception {
+        this.transport=transport;
         try {
-            sock.connect(new LocalSocketAddress("chrome_devtools_remote",LocalSocketAddress.Namespace.ABSTRACT));
-            sock.setSoTimeout(2400);
-            if(uid<10000||uid>=100000||sock.getPeerCredentials().getUid()!=uid)throw new IOException("owner");
-            in=new BufferedInputStream(sock.getInputStream());out=sock.getOutputStream();
+            if(transport==null){
+                LocalSocket sock=new LocalSocket();
+                channel=sock;
+                sock.connect(new LocalSocketAddress("chrome_devtools_remote",LocalSocketAddress.Namespace.ABSTRACT));
+                sock.setSoTimeout(2400);
+                if(uid<10000||uid>=100000||sock.getPeerCredentials().getUid()!=uid)throw new IOException("owner");
+                in=new BufferedInputStream(sock.getInputStream());out=sock.getOutputStream();
+            } else {
+                channel=transport.open(this);
+                begin();
+            }
             if(id==null)return;
             if(!id.matches("[0-9]{1,12}"))throw new IOException("tab");
             byte[] nonce=new byte[16];random.nextBytes(nonce);
@@ -31,9 +47,10 @@ final class Chrome implements Closeable {
                 (key+"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").getBytes("US-ASCII")),Base64.NO_WRAP);
             Map<String,String> h=headers("/devtools/page/"+id,"Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: "+key+"\r\nSec-WebSocket-Version: 13\r\n",101);
             if(!answer.equals(h.get("sec-websocket-accept")))throw new IOException("upgrade");
+            end();
         }catch(Exception e){close();throw e;}
     }
-    public void close(){try{sock.close();}catch(IOException ignore){}}
+    public void close(){end();try{if(channel!=null)channel.close();}catch(IOException ignore){}}
     int one() throws IOException {int v=in.read();if(v<0)throw new EOFException();return v;}
     String line() throws IOException {
         StringBuilder b=new StringBuilder();
@@ -49,9 +66,9 @@ final class Chrome implements Closeable {
             int k=s.indexOf(':');if(k>0)h.put(s.substring(0,k).toLowerCase(Locale.ROOT),s.substring(k+1).trim());}
         throw new IOException("headers");
     }
-    static JSONArray list() throws Exception {
-        try(Chrome c=new Chrome(null)){
-            Map<String,String> h=c.headers("/json/list","Connection: close\r\n",200);
+    static JSONArray list(Transport transport) throws Exception {
+        try(Chrome c=new Chrome(null,transport)){
+            Map<String,String> h=c.headers("/json/list",transport==null?"Connection: close\r\n":"Connection: keep-alive\r\n",200);
             int n=Integer.parseInt(h.get("content-length"));
             if(n<=0||n>c.limit)throw new IOException("size");
             byte[] b=new byte[n];new DataInputStream(c.in).readFully(b);return new JSONArray(new String(b,"UTF-8"));
@@ -83,6 +100,11 @@ final class Chrome implements Closeable {
         throw new IOException("frame count");
     }
     JSONObject call(String method,JSONObject params) throws Exception {
+        begin();
+        try { return exchange(method,params); }
+        finally { end(); }
+    }
+    private JSONObject exchange(String method,JSONObject params) throws Exception {
         send(1,new JSONObject().put("id",++seq).put("method",method).put("params",params).toString().getBytes("UTF-8"));
         for(int i=0;i<128;i++){
             JSONObject r=receive();if(r.optInt("id",-1)!=seq)continue;

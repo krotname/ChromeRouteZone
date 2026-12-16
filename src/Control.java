@@ -1,4 +1,4 @@
-package io.github.krotname.routezone;
+package io.github.krotname.splittimezone;
 
 import android.content.Context;
 import android.os.Handler;
@@ -16,9 +16,11 @@ final class Control {
     private static String result = "";
     private static boolean busy;
 
+    static void clear() { result = ""; }
+
     static void attach(Listener view) {
         listener = view;
-        view.render(result, busy);
+        view.render(WirelessService.started ? WirelessService.state : result, busy);
     }
 
     static void detach(Listener view) {
@@ -33,8 +35,8 @@ final class Control {
             String response;
             try {
                 response = transact(app,action,names);
-            } catch (Exception e) {
-                response = "unknown";
+            } catch (Exception | LinkageError e) {
+                response = action.equals("pair")?"pair-error "+OnDevice.reason(e):"unknown";
             }
             String snapshot = response;
             main.post(() -> {
@@ -46,9 +48,18 @@ final class Control {
     }
 
     private static String transact(Context app, String action, String names) throws Exception {
+        android.content.SharedPreferences prefs=app.getSharedPreferences("MainActivity",0);
+        if (action.equals("pair")) {
+            String[] parts=names.split(" ",-1);
+            if (prefs.getBoolean("magisk",false) || parts.length!=2
+                    || !OnDevice.pairLocal(app,WirelessRules.port(parts[0]),parts[1]))return "pair-error";
+            return prefs.edit().putBoolean("paired",true).commit()?"paired":"pair-error";
+        }
+        if (!prefs.getBoolean("magisk",false) || WirelessService.started) return "stop-first";
         if (action.equals("status")) return run(app,action,"");
         String outcome = run(app,action,names);
         if (!outcome.isEmpty()) return outcome;
+        prefs.edit().putBoolean("rootActive",!action.equals("disable")).commit();
         if (action.equals("apply")) {
             app.getSharedPreferences("MainActivity",0).edit().putString("domains",names).commit();
         }

@@ -1,4 +1,4 @@
-package io.github.krotname.routezone;
+package io.github.krotname.splittimezone;
 
 import java.io.*;
 import java.net.*;
@@ -8,6 +8,15 @@ import org.json.*;
 
 public final class Zone {
     Route route;
+    Chrome.Transport transport;
+    java.util.function.Consumer<String> publish;
+    volatile boolean stopped;
+    void halt() {
+        stopped=true;
+        gate.foreground(false);
+        gate.home(false);
+        gate.networkEvent();
+    }
     final String dir;
     final Map<String,Page> pages=new HashMap<>();
     final java.util.concurrent.ExecutorService recent=java.util.concurrent.Executors.newFixedThreadPool(3);
@@ -17,7 +26,11 @@ public final class Zone {
     volatile Exit exit=new Exit();
     final File directory;
     String status="starting",error="";
-    int cycle;
+    volatile int cycle;
+    final java.util.concurrent.atomic.AtomicInteger matches=new java.util.concurrent.atomic.AtomicInteger();
+    volatile String lastStep="idle";
+    volatile String lastFailure="";
+    volatile int lastMatchCycle;
     static final class Page {
         final String id;
         final java.util.concurrent.atomic.AtomicBoolean busy=new java.util.concurrent.atomic.AtomicBoolean();
@@ -37,7 +50,15 @@ public final class Zone {
     Zone(String data,String state)throws Exception{directory=new File(data);dir=state;}
     static String host(JSONObject entry){
         try{
-            URI uri=new URI(entry.optString("url"));
+            String raw=entry.optString("url");
+            int start=raw.indexOf("://");
+            if(start<1)return "";
+            int end=raw.length();
+            for(char sep:new char[]{'/','?','#'}){
+                int found=raw.indexOf(sep,start+3);
+                if(found>=0)end=Math.min(end,found);
+            }
+            URI uri=new URI(raw.substring(0,end));
             if(!"https".equals(uri.getScheme())&&!"http".equals(uri.getScheme()))return "";
             String h=uri.getHost().toLowerCase(Locale.ROOT);
             return h.endsWith(".")?h.substring(0,h.length()-1):h;
@@ -48,7 +69,7 @@ public final class Zone {
     final java.util.concurrent.ExecutorService refresh = java.util.concurrent.Executors.newSingleThreadExecutor();
     java.util.concurrent.Future<?> work;
     volatile long next;
-    int requests;
+    volatile int requests;
 
     void refreshIfDue() {
         if (Exit.now()<next || (work!=null && !work.isDone())) return;
@@ -104,20 +125,24 @@ public final class Zone {
                 }
                 boolean proxy=!p.retired&&gate.active()&&!candidate.isEmpty()&&!name.isEmpty()&&route.proxy(name);
                 if(p.retired||rev!=p.revision||!candidate.equals(zone()))return;
+                if(proxy){matches.incrementAndGet();lastMatchCycle=cycle;}
                 if(!proxy){
                     if(p.socket!=null){
                         p.socket.set("");reset.incrementAndGet();p.stop();
                     }
                 }else{
-                    if(p.socket==null)p.socket=new Chrome(p.id);
+                    lastStep="connect";
+                    if(p.socket==null)p.socket=new Chrome(p.id,transport);
                     if(p.retired||rev!=p.revision||!candidate.equals(zone())){p.stop();return;}
                     if(!candidate.equals(p.applied)){
-                        p.socket.set(candidate);p.applied=candidate;p.appliedHost=name;changed.incrementAndGet();
+                        lastStep="apply";
+                        p.socket.set(candidate);lastStep="applied";p.applied=candidate;p.appliedHost=name;changed.incrementAndGet();
                     }else p.socket.call("Target.getTargetInfo",new JSONObject());
                 }
                 p.failures=0;p.lastError="";p.due=Exit.now()+90000;
             }catch(Exception ex){
                 p.stop();p.lastError=type(ex);
+                lastFailure=lastStep+"-"+type(ex);
                 p.due=Exit.now()+Math.min(180000L,5000L<<Math.min(6,p.failures++));
             }finally{
                 if(p.retired)p.stop();
@@ -129,7 +154,7 @@ public final class Zone {
     }
     String previousZone="",previousFirst="";
     void scan()throws Exception{
-        JSONArray entries=Chrome.list();cycle++;
+        JSONArray entries=Chrome.list(transport);cycle++;
         String target=zone();
         boolean routeChanged=!target.equals(previousZone);
         boolean existing=!pages.isEmpty();
@@ -174,7 +199,12 @@ public final class Zone {
             .put("status",status).put("home",gate.home()).put("requests",requests).put("geo",e.status).put("zone",e.zone)
             .put("os",TimeZone.getDefault().getID()).put("active",active).put("retry",waiting)
             .put("changed",changed.get()).put("reset",reset.get()).put("error",error).put("checked",e.checked);
-        String key=s.toString();if(prior.equals(key)&&Exit.now()-lastWrite<60000)return;
+        String key=s.toString();
+        if(publish==null && prior.equals(key) && Exit.now()-lastWrite<60000)return;
+        if(publish!=null){
+            publish.accept(s.put("cycles",cycle).put("at",System.currentTimeMillis()).toString());
+            prior=key;lastWrite=Exit.now();return;
+        }
         File temp=new File(dir,"state.next");
         try(FileOutputStream stream=new FileOutputStream(temp)){
             stream.write(s.put("cycles",cycle).put("at",System.currentTimeMillis()).toString().getBytes("UTF-8"));
@@ -186,12 +216,15 @@ public final class Zone {
         try (RandomAccessFile f=new RandomAccessFile(dir+"/agent.lock","rw");
              FileLock lock=f.getChannel().tryLock()) {
             if(lock==null) return;
-            Events events=new Events(gate,directory);
-            events.start(Chrome.uid);
+            Events events=null;
+            if(transport==null){
+                events=new Events(gate,directory);
+                events.start(Chrome.uid);
+            }
             int missed=0;
             long previous=-1;
-            while (true) {
-                if (gate.takeNetworkEvent()) {
+            while (!stopped && !Thread.currentThread().isInterrupted()) {
+                if (gate.takeNetworkEvent() && events!=null) {
                     boolean home=events.isHome();
                     gate.home(home);
                 }
@@ -214,12 +247,18 @@ public final class Zone {
                         releaseAll();
                         missed++;
                         status="waiting-chrome";
-                        error=type(ex);
+                        error=type(ex);lastFailure="list-"+error;
                     }
                 }
                 save();
-                gate.await(epoch,missed==0?900:4000);
+                if(!stopped) gate.await(epoch,missed==0?900:4000);
             }
+        } finally {
+            halt();
+            pause();
+            recent.shutdownNow();
+            background.shutdownNow();
+            refresh.shutdownNow();
         }
     }
 
