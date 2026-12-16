@@ -129,6 +129,29 @@ public final class MainActivity extends Activity implements Control.Listener {
         domains.setText(getPreferences(0).getString("domains",""));
         domains.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         setup.addView(domains,wrap());
+        EditText sample = new EditText(this);
+        sample.setHint("calendar.example.org");
+        sample.setSingleLine(true);
+        sample.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        sample.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        sample.setSaveEnabled(false);
+        sample.setTextColor(ink);
+        sample.setHintTextColor(faint);
+        setup.addView(sample,wrap());
+        TextView result=label(setup,"",15,faint,false);
+        result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        button(setup,tr("Test draft locally","Проверить черновик локально"),false,true,v->{
+            try {
+                java.util.List<String[]> entries=new java.util.ArrayList<>();
+                for(String d:Domains.parse(domains.getText().toString())) entries.add(new String[]{d,"A"});
+                RoutePolicy rules=new RoutePolicy(1,java.util.Collections.singletonList("A"),entries);
+                String match=rules.match(sample.getText().toString().trim());
+                result.setText(match.isEmpty()?tr("No matching rule","Нет совпадающего правила"):
+                    tr("Matching rule · ","Совпало правило · ")+match);
+            } catch(IllegalArgumentException invalid) {
+                result.setText(tr("Check the list and the test hostname","Проверьте список и тестовый домен"));
+            }
+        });
         button(setup,tr("Use this Wi-Fi","Запомнить эту сеть"),true,true,v->configure());
         label(setup,tr("The worker checks tabs only at home with Chrome in front. Stop it before uninstalling.",
                 "Вкладки проверяются только дома, пока Chrome на экране. Перед удалением остановите службу."),14,faint,false);
@@ -345,6 +368,7 @@ public final class MainActivity extends Activity implements Control.Listener {
             case "paired": status.setText(tr("Paired. Now save this Wi-Fi.","Сопряжение выполнено. Теперь сохраните сеть.")); return;
             case "pair-error": status.setText(tr("Pairing failed. Check the pairing port and get a new code.","Сопряжение не удалось. Проверьте порт сопряжения и получите новый код.")); return;
             case "connecting": status.setText(tr("Connecting to this phone…","Подключение к телефону…")); return;
+            case "vpn": status.setText(tr("Paused · VPN on this phone","Пауза · VPN на телефоне")); return;
             case "away": status.setText(tr("Paused outside home Wi-Fi","Пауза вне домашней сети")); return;
             case "port": status.setText(tr("Check wireless debugging and its connection port, then resume.","Проверьте беспроводную отладку и порт подключения, затем включите снова.")); return;
             case "observe": status.setText(tr("Cannot monitor Chrome. Check Chrome and resume.","Не удалось отслеживать Chrome. Проверьте браузер и включите снова.")); return;
@@ -362,6 +386,7 @@ public final class MainActivity extends Activity implements Control.Listener {
             String zone = s.optString("zone");
             String message;
             switch(s.getString("status")) {
+                case "vpn": message=tr("Paused · VPN on this phone","Пауза · VPN на телефоне"); break;
                 case "idle-away": message=tr("Paused outside home Wi-Fi","Пауза вне домашней сети"); break;
                 case "idle-chrome": message=tr("At home · waiting for Chrome","Дома · ожидание Chrome"); break;
                 case "running": message=tr("Running · tabs adjusted ","Работает · вкладок с заменой ")+s.getInt("active"); break;
@@ -369,6 +394,23 @@ public final class MainActivity extends Activity implements Control.Listener {
                 default: message=tr("Waiting for Chrome","Ожидание Chrome");
             }
             status.setText(message);
+            long now=android.os.SystemClock.elapsedRealtime();
+            long scan=s.optLong("lastScan"), checked=s.optLong("checked");
+            if(scan>0 && scan<=now) {
+                String summary;
+                switch(s.optString("lastState")) {
+                    case "assigned": summary=tr("Assigned to tabs","Назначено вкладкам")+" · "+s.optInt("lastApplied"); break;
+                    case "retry": summary=tr("Retry pending","Ожидают повтора")+" · "+s.optInt("lastWaiting"); break;
+                    case "unmatched": summary=tr("No matching tabs","Нет подходящих вкладок"); break;
+                    case "waiting-chrome": summary=tr("Chrome unavailable","Нет связи с Chrome"); break;
+                    case "scanning": summary=tr("Checking tabs","Проверка вкладок"); break;
+                    default: summary=tr("Exit unconfirmed","Выход не подтверждён");
+                }
+                detail.append(tr("\nLast scan · ","\nПоследняя проверка · ")+((now-scan)/1000)+tr(" s ago"," с назад")+"\n"+summary);
+                detail.append(tr("\nPage time not independently verified","\nВремя на странице отдельно не проверено"));
+            }
+            if(checked>0 && checked<=now)
+                detail.append(tr("\nExit check · ","\nПроверка выхода · ")+((now-checked)/1000)+tr(" s ago"," с назад"));
             if (!zone.isEmpty()) detail.append(tr("\nLast exit · ","\nПоследний выход · ")+zone);
             detail.append(tr("\nTab scans · ","\nПроверки вкладок · ")+s.getInt("cycles")
                     +tr("\nExit checks · ","\nПроверки выхода · ")+s.getInt("requests"));

@@ -38,6 +38,15 @@ public class GateTest {
         gate.networkEvent();
         idle.join(1000);
         assert !idle.isAlive() && gate.takeNetworkEvent();
+        assert gate.generation()!=away;
+        Gate changed=new Gate();
+        changed.takeNetworkEvent();
+        changed.home(true);
+        changed.foreground(true);
+        long initial=changed.generation();
+        changed.networkEvent();
+        assert !changed.active() && changed.generation()!=initial;
+        assert changed.takeNetworkEvent() && changed.active();
         gate.home(true);
         assert gate.active();
         gate.activity("123456 procstate LAST seq 2",12345);

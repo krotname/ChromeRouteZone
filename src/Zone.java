@@ -7,7 +7,8 @@ import java.nio.channels.FileLock;
 import org.json.*;
 
 public final class Zone {
-    Route route;
+    volatile Route route;
+    volatile long acceptedEpoch=-1;
     Chrome.Transport transport;
     java.util.function.Consumer<String> publish;
     volatile boolean stopped;
@@ -86,12 +87,12 @@ public final class Zone {
         });
     }
 
-    void pause() {
+    void pause(boolean networkChanged) {
         Exit old;
         synchronized(this) {
             old=exit;
             // Keep a recent result only across a short app switch at home.
-            exit=gate.home()?old.snapshot():new Exit();
+            exit=!networkChanged&&gate.home()?old.snapshot():new Exit();
             next=exit.checked==0?0:exit.checked+90000;
         }
         if (work!=null) work.cancel(true);
@@ -109,7 +110,7 @@ public final class Zone {
     }
     String zone(){
         Exit e=exit;
-        return gate.active()&&e.checked!=0&&Exit.now()-e.checked<300000?e.zone:"";
+        return gate.active()&&gate.generation()==acceptedEpoch&&e.checked!=0&&RoutePolicy.fresh(e.checked,Exit.now(),300000)?e.zone:"";
     }
     void schedule(Page p,boolean fast){
         if(p.retired||!p.busy.compareAndSet(false,true))return;
@@ -123,7 +124,8 @@ public final class Zone {
                 if(p.socket!=null&&!p.applied.isEmpty()&&(!p.applied.equals(candidate)||!name.equals(p.appliedHost))){
                     p.socket.set("");p.stop();reset.incrementAndGet();
                 }
-                boolean proxy=!p.retired&&gate.active()&&!candidate.isEmpty()&&!name.isEmpty()&&route.proxy(name);
+                Route rules=route;
+                boolean proxy=!p.retired&&gate.active()&&!candidate.isEmpty()&&!name.isEmpty()&&rules!=null&&rules.proxy(name);
                 if(p.retired||rev!=p.revision||!candidate.equals(zone()))return;
                 if(proxy){matches.incrementAndGet();lastMatchCycle=cycle;}
                 if(!proxy){
@@ -191,23 +193,36 @@ public final class Zone {
     }
     String prior="";
     long lastWrite;
+    long lastScan;
+    int lastApplied,lastWaiting;
+    String lastState="";
     void save()throws Exception {
         Exit e=exit;
         int active=0,waiting=0;
         for(Page p:pages.values()){if(!p.applied.isEmpty())active++;if(!p.lastError.isEmpty())waiting++;}
+        if(gate.active() && !status.startsWith("idle") && !status.equals("vpn")) {
+            boolean scanning=false;
+            for(Page p:pages.values())if(p.busy.get()){scanning=true;break;}
+            lastState=!status.equals("running")?status:waiting>0?"retry":active>0?"assigned":
+                scanning?"scanning":"unmatched";
+            lastScan=Exit.now();
+            lastApplied=active;
+            lastWaiting=waiting;
+        }
         JSONObject s=new JSONObject().put("pid",android.os.Process.myPid()).put("uid",android.os.Process.myUid())
             .put("status",status).put("home",gate.home()).put("requests",requests).put("geo",e.status).put("zone",e.zone)
+            .put("lastState",lastState).put("lastApplied",lastApplied).put("lastWaiting",lastWaiting)
             .put("os",TimeZone.getDefault().getID()).put("active",active).put("retry",waiting)
             .put("changed",changed.get()).put("reset",reset.get()).put("error",error).put("checked",e.checked);
         String key=s.toString();
         if(publish==null && prior.equals(key) && Exit.now()-lastWrite<60000)return;
         if(publish!=null){
-            publish.accept(s.put("cycles",cycle).put("at",System.currentTimeMillis()).toString());
+            publish.accept(s.put("lastScan",lastScan).put("cycles",cycle).put("at",System.currentTimeMillis()).toString());
             prior=key;lastWrite=Exit.now();return;
         }
         File temp=new File(dir,"state.next");
         try(FileOutputStream stream=new FileOutputStream(temp)){
-            stream.write(s.put("cycles",cycle).put("at",System.currentTimeMillis()).toString().getBytes("UTF-8"));
+            stream.write(s.put("lastScan",lastScan).put("cycles",cycle).put("at",System.currentTimeMillis()).toString().getBytes("UTF-8"));
         }
         if(!temp.renameTo(new File(dir,"state.json")))throw new IOException("state");
         prior=key;lastWrite=Exit.now();
@@ -224,18 +239,21 @@ public final class Zone {
             int missed=0;
             long previous=-1;
             while (!stopped && !Thread.currentThread().isInterrupted()) {
-                if (gate.takeNetworkEvent() && events!=null) {
+                boolean networkChanged=gate.takeNetworkEvent();
+                if (networkChanged && events!=null) {
                     boolean home=events.isHome();
                     gate.home(home);
                 }
                 long epoch=gate.generation();
-                if (previous!=epoch) {
-                    pause();
+                if (networkChanged || previous!=epoch) {
+                    pause(networkChanged);
+                    if(networkChanged) route=null;
+                    acceptedEpoch=epoch;
                     missed=0;
                     previous=epoch;
                 }
                 if (!gate.active()) {
-                    status=gate.home()?"idle-chrome":"idle-away";
+                    status=gate.home()?"idle-chrome":events!=null&&events.vpn?"vpn":"idle-away";
                 } else {
                     if(route==null) route=new Route(directory.getPath());
                     if (!gate.active() || gate.generation()!=epoch) continue;
@@ -255,7 +273,7 @@ public final class Zone {
             }
         } finally {
             halt();
-            pause();
+            pause(true);
             recent.shutdownNow();
             background.shutdownNow();
             refresh.shutdownNow();

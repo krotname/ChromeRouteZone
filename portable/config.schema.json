@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SplitTimeZone rules v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "routes",
+    "rules"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "routes": {
+      "type": "array",
+      "maxItems": 256,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+        "not": {
+          "enum": [
+            "DIRECT",
+            "NONE"
+          ]
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "maxItems": 100000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "domain",
+          "route"
+        ],
+        "properties": {
+          "domain": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 1024,
+            "description": "DNS name. The importer additionally validates IDNA, uniqueness and route references."
+          },
+          "route": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+                "not": {
+                  "enum": [
+                    "DIRECT",
+                    "NONE"
+                  ]
+                }
+              },
+              {
+                "const": "DIRECT"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -77,7 +77,9 @@ final class Events {
         }, "/system/bin/cmd","activity","watch-uids");
     }
 
+    volatile boolean vpn;
     boolean isHome() {
+        vpn=false;
         try {
             String[] home = Files.readAllLines(homeFile.toPath()).get(0).split(" ");
             if (home.length!=2 || Route.number(home[0])<0
@@ -85,6 +87,7 @@ final class Events {
             gateway=home[0];
             hardware=home[1];
             String route = Exit.output("/system/bin/ip","-4","route","get","1.1.1.1");
+            vpn=route.contains(" dev tun") || route.contains(" dev ppp") || route.contains(" dev wg");
             if (!route.contains(" via "+gateway+" dev wlan0 ")) return false;
             String neighbour = Exit.output("/system/bin/ip","-4","neigh","show",gateway,"dev","wlan0");
             return neighbour.contains("lladdr "+hardware+" ") && !neighbour.contains("FAILED");

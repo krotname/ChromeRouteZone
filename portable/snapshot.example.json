@@ -1,0 +1,17 @@
+{
+  "generation": 7,
+  "exits": {
+    "A": {
+      "generation": 7,
+      "ageSec": 30,
+      "path": "matched",
+      "zone": "America/New_York"
+    },
+    "B": {
+      "generation": 7,
+      "ageSec": 301,
+      "path": "matched",
+      "zone": "Europe/Paris"
+    }
+  }
+}

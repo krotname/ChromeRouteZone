@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "routes": [
+    "A",
+    "B"
+  ],
+  "rules": [
+    {
+      "domain": "example.org",
+      "route": "A"
+    },
+    {
+      "domain": "local.example.org",
+      "route": "DIRECT"
+    },
+    {
+      "domain": "demo.example.net",
+      "route": "B"
+    }
+  ]
+}

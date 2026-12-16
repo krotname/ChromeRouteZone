@@ -21,6 +21,17 @@ jobs:
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
           packages: 'platforms;android-36 build-tools;36.0.0'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Compare portable decisions and exercise CLI
+        run: |
+          node tests/portable.mjs
+          node portable/build.mjs
+          node tests/browser.mjs
+          python3 tests/power.py
+          sh -n browser/safari.sh
       - name: Check control scripts
         run: |
           sh -n assets/boot.sh
@@ -31,3 +42,31 @@ jobs:
         run: |
           "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging build/SplitTimeZone-unsigned.apk | grep "package: name='io.github.krotname.splittimezone'"
           python3 tests/package_test.py
+  portable:
+    needs: build
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: node portable/build.mjs --bundle
+      - run: python3 portable/package.py
+        if: runner.os != 'Windows'
+      - run: python portable/package.py
+        if: runner.os == 'Windows'
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: portable-${{ matrix.os }}
+          path: build/dist/*
+          if-no-files-found: error
+          compression-level: 0

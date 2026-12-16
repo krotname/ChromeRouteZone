@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SplitTimeZone</title>
+<link rel="stylesheet" href="popup.css">
+<header><strong>SplitTimeZone</strong><span id="mode">Diagnostics</span></header>
+<main>
+<section aria-live="polite">
+<h1 id="page">Page clock</h1>
+<output id="clock">—</output>
+<p id="match"></p>
+<p id="expected"></p>
+<p id="hint"></p>
+</section>
+<button id="inspect">Read current tab</button>
+<details>
+<summary id="settings">Local rules</summary>
+<label for="rules" id="label">Profile JSON or one domain per line</label>
+<textarea id="rules" autocomplete="off" spellcheck="false" rows="7"></textarea>
+<label><input type="checkbox" id="legacy"> <span id="legacyLabel">Map domain list to A</span></label>
+<label for="snapshot" id="stateLabel">Optional snapshot JSON for simulation only (never saved)</label>
+<textarea id="snapshot" autocomplete="off" spellcheck="false" rows="3"></textarea>
+<button id="preview">Preview</button>
+<pre id="changes" aria-live="polite"></pre>
+<button id="save" disabled>Save rules</button>
+</details>
+</main><script type="module" src="popup.mjs"></script></html>

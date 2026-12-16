@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>SplitTimeZone · clock sample</title>
+<pre id="sample"></pre>
+<script>
+function readClock() {
+  return ['2026-03-08T06:59Z','2026-03-08T07:00Z','2026-03-08T07:59Z','2026-03-08T08:00Z',
+          '2026-11-01T05:59Z','2026-11-01T06:00Z','2026-11-01T06:59Z','2026-11-01T07:00Z'].map(iso=>{
+    const date=new Date(iso);
+    const fmt=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+    const utc=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',hour:'2-digit',minute:'2-digit'});
+    return [fmt.resolvedOptions().timeZone,fmt.format(date),date.getTimezoneOffset(),utc.format(date),+date];
+  });
+}
+const first=readClock();
+const frame=document.createElement('iframe');
+document.body.append(frame);
+const child=frame.contentWindow.Function('return ('+readClock+')()')();
+const workerClock=new Promise((resolve,reject)=>{
+  const url=URL.createObjectURL(new Blob(['postMessage(('+readClock+')())'],{type:'text/javascript'}));
+  const worker=new Worker(url);
+  worker.onmessage=e=>{resolve(e.data);worker.terminate();URL.revokeObjectURL(url)};
+  worker.onerror=reject;
+});
+async function sample(){
+  const worker=await workerClock;
+  return {first,child,worker,current:readClock()};
+}
+sample().then(v=>document.querySelector('pre').textContent=JSON.stringify(v,null,2));
+</script>
