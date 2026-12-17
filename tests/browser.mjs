@@ -16,7 +16,7 @@ for(const family of ['chrome','firefox','safari']){
         assert(!Object.hasOwn(manifest,field));
     assert.doesNotMatch(read('popup.mjs')+read('policy.mjs'),/\b(fetch|WebSocket|XMLHttpRequest|sendBeacon|innerHTML)\b/);
     // In-memory API doubles only. No real browser, accounts, or extensions are driven here.
-    const fields=new Map([...read('popup.html').matchAll(/id="(\w+)"/g)].map(m=>[m[1],{}]));
+    const fields=new Map([...read('popup.html').matchAll(/id="(\w+)"/g)].map(m=>[m[1],{setAttribute(k,v){this[k]=v}}]));
     const el=id=>fields.get(id);
     el('snapshot').value='';
     let current={id:5,incognito:false,url:'https://sub.example.org/private?q=secret'};
@@ -40,13 +40,34 @@ for(const family of ['chrome','firefox','safari']){
     el('legacy').checked=true;
     await el('preview').onclick();
     assert.deepEqual(saved,{});
+    assert.equal(el('review').hidden,false);
+    assert.equal(el('prev').disabled,true);
+    assert.equal(el('save').disabled,false);
+    el('next').onclick();
+    assert.match(el('changes').textContent,/example.org/);
+    assert.equal(el('next').disabled,true);
+    el('prev').onclick();
+    assert.equal(el('position').textContent,'1 / 2');
     await el('save').onclick();
+    assert.equal(el('edit').hidden,false);
     assert.deepEqual(saved,{rules:{version:1,routes:['A'],rules:[{domain:'example.org',route:'A'}]}});
     el('snapshot').value=JSON.stringify({generation:1,exits:{A:{generation:1,ageSec:1,path:'matched',zone:'America/New_York'}}});
     await el('inspect').onclick();
     assert.match(el('expected').textContent,/America\/New_York/);
     assert.equal(el('match').textContent,'example.org → A');
     const before=structuredClone(saved);
+    el('legacy').checked=false;
+    const routes=Array.from({length:256},(_,n)=>'R'+String(n).padStart(63,'0'));
+    el('rules').value=JSON.stringify({version:1,routes,rules:[]});
+    await el('preview').onclick();
+    for(const route of routes.filter((_,n)=>n%2)){
+        assert(el('changes').textContent.includes(route));
+        assert(el('changes').textContent.length<280);
+        el('next').onclick();
+    }
+    assert.equal(el('position').textContent,'129 / 129');
+    assert.equal(el('next').disabled,true);
+    assert.deepEqual(saved,before);
     el('rules').value='{"version":2}';
     await el('preview').onclick();
     assert(el('save').disabled);

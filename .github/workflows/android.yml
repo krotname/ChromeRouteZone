@@ -75,6 +75,19 @@ jobs:
           python portable/package.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python portable/upgrade_test.py
+      - name: Test Chrome for Testing with two empty profiles
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-Command chrome.exe -ErrorAction SilentlyContinue | Select-Object Source
+          Get-Process chrome -ErrorAction SilentlyContinue | Select-Object Id,Path
+          $root = Join-Path $env:RUNNER_TEMP 'stz-chrome-159'
+          if (Test-Path $root) { throw 'Unexpected test browser directory' }
+          $zip = "$root.zip"
+          Invoke-WebRequest https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.107/win64/chrome-win64.zip -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne '7EAC7362D6C9208BCC0ADD657AA0EA3DB41D04F053C8315FED47E0FD36503B99') { throw 'Invalid browser archive' }
+          Expand-Archive $zip $root
+          python tests/live_popup.py chrome "$root/chrome-win64/chrome.exe"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: portable-${{ matrix.os }}
