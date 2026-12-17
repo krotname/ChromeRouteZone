@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.1 · 2026-12-17
+
+- Limit the fast queue to 12 pending tasks and the background queue to three. On overload, rescan deferred tabs against their latest address.
+- Clear obsolete retries when a route or page changes. Show the failing operation and a short code without recording page addresses or protocol messages.
+- Add an Android stress test for a 512-tab burst, 5,120 routing decisions, stale exit data, retries and disconnects.
+
 ## 2.1.0 · 2026-12-17
 
 - Separate the current Android service state from the last Chrome scan. Invalidate results on network changes and expiry.
