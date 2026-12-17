@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.example.splittimezone.lab.page" android:versionCode="1" android:versionName="1.0.0">
+    <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="36"/>
+    <permission android:name="org.example.splittimezone.lab.OBSERVE" android:protectionLevel="signature"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <application android:allowBackup="false" android:label="SplitTimeZone page lab">
+        <service android:name="org.example.splittimezone.lab.Page" android:exported="true"
+            android:permission="org.example.splittimezone.lab.OBSERVE"/>
+    </application>
+</manifest>

@@ -1,0 +1,19 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.example.splittimezone.lab.probe" android:versionCode="1" android:versionName="1.0.0">
+    <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="36"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="org.example.splittimezone.lab.OBSERVE"/>
+    <queries><package android:name="org.example.splittimezone.lab.page"/></queries>
+    <application android:allowBackup="false" android:label="SplitTimeZone route lab">
+        <activity android:name="org.example.splittimezone.lab.Probe" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <service android:name="org.example.splittimezone.lab.FixtureVpn" android:exported="true"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter><action android:name="android.net.VpnService"/></intent-filter>
+        </service>
+    </application>
+</manifest>

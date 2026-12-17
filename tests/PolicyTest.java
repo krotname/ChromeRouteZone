@@ -42,7 +42,41 @@ public class PolicyTest {
         check(s.decide(host,1).reason.equals("conflict"));
         check(RoutePolicy.domain("b\u00fccher.example").equals("xn--bcher-kva.example"));
     }
+    // Compare the single-exit list and TTL against v2.0.0 Route.has and Zone.zone.
+    static void legacyTrace() {
+        List<String> names=List.of("selected.example.org","other.example.org");
+        RoutePolicy list=RoutePolicy.singleExit(names);
+        String direct="local.example.org", selected="www.selected.example.org";
+        String ny="America/New_York";
+        for(String host:List.of(direct,selected,"other.example.org","notselected.example.org",direct)) {
+            boolean old=names.stream().anyMatch(n->host.equals(n)||host.endsWith("."+n));
+            check(old==!list.match(host).isEmpty());
+            check(old==(host.equals(selected)||host.equals("other.example.org")));
+        }
+        for(boolean active:List.of(true,false)) {
+            for(long checked:new long[]{0,1000}) {
+                for(long now:new long[]{1000,90999,91000,300999,301000,301001}) {
+                    String old=active && checked!=0 && now-checked<300000?ny:"";
+                    check(old.equals(RoutePolicy.currentZone(active,1,1,checked,now,ny)));
+                }
+            }
+        }
+        // Direct, selected, direct. A pause away discards the cached check in both versions.
+        String system="Europe/Moscow";
+        List<String> observed=new ArrayList<>();
+        for(String host:List.of(direct,selected,direct)) {
+            String live=RoutePolicy.currentZone(true,1,1,1000,2000,ny);
+            observed.add(list.match(host).isEmpty()?system:live);
+        }
+        check(observed.equals(List.of(system,ny,system)));
+        check(RoutePolicy.currentZone(false,1,2,1000,3000,ny).isEmpty());
+        check(RoutePolicy.currentZone(true,3,3,0,4000,"").isEmpty());
+        // New guard against an old response after returning to the same Wi-Fi.
+        check(RoutePolicy.currentZone(true,1,3,1000,4100,ny).isEmpty());
+        check(RoutePolicy.currentZone(true,3,3,4200,4201,ny).equals(ny));
+    }
     public static void main(String[] args)throws Exception {
+        legacyTrace();
         RoutePolicy legacy=RoutePolicy.singleExit(Arrays.asList("example.org","sub.example.org"));
         if(!legacy.match("cdn.sub.example.org").equals("sub.example.org") ||
                 !legacy.match("notexample.org").isEmpty()) throw new AssertionError();
