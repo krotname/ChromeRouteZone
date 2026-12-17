@@ -80,8 +80,17 @@ async function run(){
         await ext.tabs.remove(ids[1]);
         await el('inspect').onclick();
         check(el('match').textContent==='direct.localhost → DIRECT','neighbor closed');
-        await ext.tabs.goBack(ids[0]);
-        await delay(420);
+        // Chrome may skip programmatic loads when using the browser Back button.
+        // Exercise document history on our own loopback tab and wait for its commit.
+        await ext.scripting.executeScript({
+            target:{tabId:ids[0],frameIds:[0]},
+            func:()=>{setTimeout(()=>history.back(),30)}
+        });
+        for(let n=0;n<50;n++){
+            await delay(100);
+            const t=await ext.tabs.get(ids[0]);
+            if(t.status==='complete' && new URL(t.url).hostname==='a.localhost')break;
+        }
         await el('inspect').onclick();
         check(el('match').textContent==='a.localhost → A','back');
     }

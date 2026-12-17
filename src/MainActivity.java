@@ -381,14 +381,20 @@ public final class MainActivity extends Activity implements Control.Listener {
         option(about,Mark.EXTERNAL,tr("Source and help","Код и справка"),v->open(ru?"/blob/main/README.ru.md":""));
     }
 
+    private final Runnable refreshStatus=()->command("status","");
     private boolean refreshOnStart;
     @Override protected void onStart() {
         super.onStart();
         Control.attach(this);
-        if(refreshOnStart && rootMode()) command("status","");
+        if(refreshOnStart && rootMode()) {
+            // The shell observer receives Chrome's background event asynchronously.
+            render("",true);
+            top.removeCallbacks(refreshStatus);
+            top.postDelayed(refreshStatus,450);
+        }
         refreshOnStart=true;
     }
-    @Override protected void onStop() { Control.detach(this); super.onStop(); }
+    @Override protected void onStop() { Control.detach(this); top.removeCallbacks(refreshStatus); super.onStop(); }
 
     private LinearLayout column() {
         LinearLayout group = new LinearLayout(this);
@@ -498,8 +504,12 @@ public final class MainActivity extends Activity implements Control.Listener {
             });
         }
         void set(String report){
-            body=report;
             page=0;
+            update(report);
+        }
+        void update(String report){
+            body=report;
+            // showPage clamps to the last available page if the new report is shorter.
             paginate();
         }
         private void paginate(){
@@ -684,7 +694,7 @@ public final class MainActivity extends Activity implements Control.Listener {
         lastClock.setVisibility(View.GONE);
         noClock.setVisibility(View.VISIBLE);
         showStatus(value,busy);
-        details.set(status.getText()+"\n\n"+detail.getText());
+        if(!busy) details.update(status.getText()+"\n\n"+detail.getText());
     }
     private void showStatus(String value,boolean busy) {
         for (Button b : actions) {
