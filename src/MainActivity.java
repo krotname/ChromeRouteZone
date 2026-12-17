@@ -381,8 +381,17 @@ public final class MainActivity extends Activity implements Control.Listener {
         option(about,Mark.EXTERNAL,tr("Source and help","Код и справка"),v->open(ru?"/blob/main/README.ru.md":""));
     }
 
-    private final Runnable refreshStatus=()->command("status","");
-    private boolean refreshOnStart;
+    private boolean refreshOnStart, checkReturn;
+    private final Runnable refreshStatus=()->{
+        if(rootMode()) {
+            checkReturn=true;
+            command("status","");
+        }
+    };
+    private final Runnable verifyPause=()->{
+        if(current==HOME && rootMode() && hasWindowFocus() && !isInMultiWindowMode())
+            command("status","");
+    };
     @Override protected void onStart() {
         super.onStart();
         Control.attach(this);
@@ -394,7 +403,13 @@ public final class MainActivity extends Activity implements Control.Listener {
         }
         refreshOnStart=true;
     }
-    @Override protected void onStop() { Control.detach(this); top.removeCallbacks(refreshStatus); super.onStop(); }
+    @Override protected void onStop() {
+        Control.detach(this);
+        checkReturn=false;
+        top.removeCallbacks(refreshStatus);
+        top.removeCallbacks(verifyPause);
+        super.onStop();
+    }
 
     private LinearLayout column() {
         LinearLayout group = new LinearLayout(this);
@@ -657,6 +672,7 @@ public final class MainActivity extends Activity implements Control.Listener {
     }
 
     private void command(String action,String names) {
+        top.removeCallbacks(verifyPause);
         if(rootMode()) {
             if(WirelessService.started){render("stop-first",false);return;}
             Control.submit(getApplicationContext(),action,names);
@@ -694,7 +710,10 @@ public final class MainActivity extends Activity implements Control.Listener {
         lastClock.setVisibility(View.GONE);
         noClock.setVisibility(View.VISIBLE);
         showStatus(value,busy);
-        if(!busy) details.update(status.getText()+"\n\n"+detail.getText());
+        if(!busy) {
+            checkReturn=false;
+            details.update(status.getText()+"\n\n"+detail.getText());
+        }
     }
     private void showStatus(String value,boolean busy) {
         for (Button b : actions) {
@@ -737,7 +756,12 @@ public final class MainActivity extends Activity implements Control.Listener {
             JSONObject s = new JSONObject(value);
             String zone = s.optString("zone");
             String message;
-            switch(s.getString("status")) {
+            // The first local snapshot can precede Chrome's pause on some devices.
+            // Recheck it once while the dashboard is visible. No background timer.
+            String phase=s.getString("status");
+            if(checkReturn && current==HOME && ("running".equals(phase) || "waiting-zone".equals(phase)))
+                top.postDelayed(verifyPause,3000);
+            switch(phase) {
                 case "vpn": message=tr("Paused · VPN on this phone","Пауза · VPN на телефоне"); break;
                 case "idle-away": message=tr("Paused outside home Wi-Fi","Пауза вне домашней сети"); break;
                 case "idle-chrome": message=tr("At home · waiting for Chrome","Дома · ожидание Chrome"); break;
