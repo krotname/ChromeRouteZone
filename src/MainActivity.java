@@ -414,7 +414,11 @@ public final class MainActivity extends Activity implements Control.Listener {
                 String summary;
                 switch(s.optString("lastState")) {
                     case "assigned": summary=tr("Assigned to tabs","Назначено вкладкам")+" · "+s.optInt("lastApplied"); break;
-                    case "retry": summary=tr("Retry pending","Ожидают повтора")+" · "+s.optInt("lastWaiting"); break;
+                    case "retry":
+                        summary=tr("Retry pending","Ожидают повтора")+" · "+s.optInt("lastWaiting");
+                        String failure=s.optString("lastFailure");
+                        if(failure.matches("[a-z]+-[A-Za-z0-9-]{1,48}"))summary+=" · "+failure;
+                        break;
                     case "unmatched": summary=tr("No matching tabs","Нет подходящих вкладок"); break;
                     case "waiting-chrome": summary=tr("Chrome unavailable","Нет связи с Chrome"); break;
                     case "scanning": summary=tr("Checking tabs","Проверка вкладок"); break;

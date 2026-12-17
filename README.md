@@ -2,11 +2,11 @@
 
 [Download CLI 1.1.0](https://github.com/krotname/SplitTimeZone/releases/tag/cli-v1.1.0) · [CLI usage](portable/README.md) · [Experimental clients and validation (RU)](docs/platforms.ru.md)
 
-**English** · [Русский](README.ru.md) · [Roadmap (RU)](ROADMAP.ru.md) · [Download APK](https://github.com/krotname/SplitTimeZone/releases/download/v2.1.0/SplitTimeZone-2.1.0.apk) · [Release notes](https://github.com/krotname/SplitTimeZone/releases/latest)
+**English** · [Русский](README.ru.md) · [Roadmap (RU)](ROADMAP.ru.md) · [Download APK](https://github.com/krotname/SplitTimeZone/releases/download/v2.1.1/SplitTimeZone-2.1.1.apk) · [Release notes](https://github.com/krotname/SplitTimeZone/releases/latest)
 
 SplitTimeZone gives selected Chrome tabs the time zone of your home proxy exit. The Android clock and other domains keep the device time zone. It runs on the phone and needs no USB connection or desktop companion.
 
-**2.1.0** separates the current pause from the last scan. Test domain rules offline or preview your list as a v1 profile for exit A. Select and copy the preview only if you want to use it elsewhere. Updating never creates an active profile automatically. Android still verifies one exit. A page can read time before the assignment.
+**2.1.1** limits pending work when Chrome restores tabs. A retry now shows the failed operation. The current pause and the last scan appear separately. Test domain rules offline or preview your list as a v1 profile for exit A. Select and copy the preview only if you want to use it elsewhere. Updating never creates an active profile automatically. Android still verifies one exit. A page can read time before the assignment.
 
 [Distribution and privacy checks (RU)](docs/channels.ru.md)
 

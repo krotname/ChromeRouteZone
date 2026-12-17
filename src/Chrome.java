@@ -16,6 +16,10 @@ final class Chrome implements Closeable {
         Closeable open(Chrome target) throws Exception;
         java.util.concurrent.Future<?> deadline(Chrome target);
     }
+    static final class ResponseError extends IOException {
+        final String reason;
+        ResponseError(String reason) { super(reason); this.reason=reason; }
+    }
     private final Transport transport;
     private Closeable channel;
     private java.util.concurrent.Future<?> timeout;
@@ -60,7 +64,11 @@ final class Chrome implements Closeable {
     Map<String,String> headers(String path,String extra,int expected) throws IOException {
         out.write(("GET "+path+" HTTP/1.1\r\nHost: localhost\r\n"+extra+"\r\n").getBytes("US-ASCII"));
         out.flush();
-        String status=line();if(!status.startsWith("HTTP/1.1 "+expected+" "))throw new IOException("http");
+        String status=line();
+        if(!status.startsWith("HTTP/1.1 "+expected+" ")){
+            String code=status.length()>=12?status.substring(9,12):"";
+            throw new ResponseError(code.matches("[1-5][0-9]{2}")?"http"+code:"http");
+        }
         Map<String,String> h=new HashMap<>();
         for(int i=0;i<80;i++){String s=line();if(s.isEmpty())return h;
             int k=s.indexOf(':');if(k>0)h.put(s.substring(0,k).toLowerCase(Locale.ROOT),s.substring(k+1).trim());}
@@ -108,7 +116,7 @@ final class Chrome implements Closeable {
         send(1,new JSONObject().put("id",++seq).put("method",method).put("params",params).toString().getBytes("UTF-8"));
         for(int i=0;i<128;i++){
             JSONObject r=receive();if(r.optInt("id",-1)!=seq)continue;
-            if(r.has("error"))throw new IOException(method+" "+r.getJSONObject("error").optInt("code"));
+            if(r.has("error"))throw new ResponseError("cdp"+r.getJSONObject("error").optInt("code"));
             return r.getJSONObject("result");
         }
         throw new IOException("timeout");

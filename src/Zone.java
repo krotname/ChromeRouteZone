@@ -3,6 +3,7 @@ package io.github.krotname.splittimezone;
 import java.io.*;
 import java.net.*;
 import java.util.*;
+import java.util.concurrent.*;
 import java.nio.channels.FileLock;
 import org.json.*;
 
@@ -20,8 +21,13 @@ public final class Zone {
     }
     final String dir;
     final Map<String,Page> pages=new HashMap<>();
-    final java.util.concurrent.ExecutorService recent=java.util.concurrent.Executors.newFixedThreadPool(3);
-    final java.util.concurrent.ExecutorService background=java.util.concurrent.Executors.newFixedThreadPool(2);
+    // A tab restore may produce hundreds of targets in one scan. Keep overflow on
+    // the page itself so the next scan can coalesce moves and discard closed tabs.
+    static ThreadPoolExecutor pool(int threads,int capacity) {
+        return new ThreadPoolExecutor(threads,threads,0L,TimeUnit.MILLISECONDS,new ArrayBlockingQueue<>(capacity));
+    }
+    final ThreadPoolExecutor recent=pool(3,12);
+    final ThreadPoolExecutor background=pool(2,3);
     final java.util.concurrent.atomic.AtomicInteger changed=new java.util.concurrent.atomic.AtomicInteger();
     final java.util.concurrent.atomic.AtomicInteger reset=new java.util.concurrent.atomic.AtomicInteger();
     volatile Exit exit=new Exit();
@@ -35,7 +41,7 @@ public final class Zone {
     static final class Page {
         final String id;
         final java.util.concurrent.atomic.AtomicBoolean busy=new java.util.concurrent.atomic.AtomicBoolean();
-        volatile boolean retired;
+        volatile boolean retired,urgent;
         volatile String host="",applied="",lastError="",appliedHost="";
         volatile long due;
         volatile int revision;
@@ -114,45 +120,58 @@ public final class Zone {
     }
     void schedule(Page p,boolean fast){
         if(p.retired||!p.busy.compareAndSet(false,true))return;
-        (fast?recent:background).execute(()->{
-            int rev=p.revision;
-            String name=p.host;
-            String candidate=zone();
-            try{
-                if(p.retired)return;
-                // Reset on a hostname change before DNS or a stalled background tab can delay a direct page.
-                if(p.socket!=null&&!p.applied.isEmpty()&&(!p.applied.equals(candidate)||!name.equals(p.appliedHost))){
-                    p.socket.set("");p.stop();reset.incrementAndGet();
-                }
-                Route rules=route;
-                boolean proxy=!p.retired&&gate.active()&&!candidate.isEmpty()&&!name.isEmpty()&&rules!=null&&rules.proxy(name);
-                if(p.retired||rev!=p.revision||!candidate.equals(zone()))return;
-                if(proxy){matches.incrementAndGet();lastMatchCycle=cycle;}
-                if(!proxy){
-                    if(p.socket!=null){
-                        p.socket.set("");reset.incrementAndGet();p.stop();
-                    }
-                }else{
-                    lastStep="connect";
-                    if(p.socket==null)p.socket=new Chrome(p.id,transport);
-                    if(p.retired||rev!=p.revision||!candidate.equals(zone())){p.stop();return;}
-                    if(!candidate.equals(p.applied)){
-                        lastStep="apply";
-                        p.socket.set(candidate);lastStep="applied";p.applied=candidate;p.appliedHost=name;changed.incrementAndGet();
-                    }else p.socket.call("Target.getTargetInfo",new JSONObject());
-                }
-                p.failures=0;p.lastError="";p.due=Exit.now()+90000;
-            }catch(Exception ex){
-                p.stop();p.lastError=type(ex);
-                lastFailure=lastStep+"-"+type(ex);
-                p.due=Exit.now()+Math.min(180000L,5000L<<Math.min(6,p.failures++));
-            }finally{
-                if(p.retired)p.stop();
-                p.busy.set(false);
-                if(p.retired){if(p.busy.compareAndSet(false,true))p.stop();}
-                else if(rev!=p.revision||!candidate.equals(zone())){p.due=0;schedule(p,true);}
+        p.urgent=false;
+        try {
+            (fast?recent:background).execute(()->process(p));
+        } catch(RejectedExecutionException full) {
+            p.due=0;
+            p.urgent=fast;
+            p.busy.set(false);
+            if(p.retired && p.busy.compareAndSet(false,true))p.stop();
+        }
+    }
+    void process(Page p) {
+        int rev=p.revision;
+        String name=p.host;
+        String candidate=zone();
+        String step="reset";
+        try{
+            if(p.retired)return;
+            // Reset on a hostname change before DNS or a stalled background tab can delay a direct page.
+            if(p.socket!=null&&!p.applied.isEmpty()&&(!p.applied.equals(candidate)||!name.equals(p.appliedHost))){
+                p.socket.set("");p.stop();reset.incrementAndGet();
             }
-        });
+            step="route";
+            Route rules=route;
+            boolean proxy=!p.retired&&gate.active()&&!candidate.isEmpty()&&!name.isEmpty()&&rules!=null&&rules.proxy(name);
+            if(p.retired||rev!=p.revision||!candidate.equals(zone()))return;
+            if(proxy){matches.incrementAndGet();lastMatchCycle=cycle;}
+            if(!proxy){
+                if(p.socket!=null){
+                    step="reset";p.socket.set("");reset.incrementAndGet();p.stop();
+                }
+            }else{
+                step=lastStep="connect";
+                if(p.socket==null)p.socket=new Chrome(p.id,transport);
+                if(p.retired||rev!=p.revision||!candidate.equals(zone())){p.stop();return;}
+                if(!candidate.equals(p.applied)){
+                    step=lastStep="apply";
+                    p.socket.set(candidate);lastStep="applied";p.applied=candidate;p.appliedHost=name;changed.incrementAndGet();
+                }else { step="heartbeat";p.socket.call("Target.getTargetInfo",new JSONObject()); }
+            }
+            p.failures=0;p.lastError="";p.due=Exit.now()+90000;
+        }catch(Exception ex){
+            p.stop();
+            String reason=ex instanceof Chrome.ResponseError?((Chrome.ResponseError)ex).reason:type(ex);
+            p.lastError=step+"-"+reason;
+            lastFailure=p.lastError;
+            p.due=Exit.now()+Math.min(180000L,5000L<<Math.min(6,p.failures++));
+        }finally{
+            if(p.retired)p.stop();
+            p.busy.set(false);
+            if(p.retired){if(p.busy.compareAndSet(false,true))p.stop();}
+            else if(rev!=p.revision||!candidate.equals(zone())){p.due=0;schedule(p,true);}
+        }
     }
     String previousZone="",previousFirst="";
     void scan()throws Exception{
@@ -178,13 +197,16 @@ public final class Zone {
             if(primary)previousFirst=id;
             if(moved||routeChanged||foreground){
                 p.host=name;p.revision++;p.due=0;
+                p.lastError="";
             }
-            if(target.isEmpty()&&p.applied.isEmpty())continue;
+            if(target.isEmpty()&&p.applied.isEmpty()){p.lastError="";continue;}
             if(fresh&&name.isEmpty()&&p.applied.isEmpty()){p.due=Long.MAX_VALUE;continue;}
             if(p.due>Exit.now()||p.busy.get())continue;
-            boolean fast=primary||!p.applied.isEmpty()||(!fresh&&moved)||(fresh&&existing&&!routeChanged);
-            if(fast)schedule(p,true);
-            else if(queued<2&&((java.util.concurrent.ThreadPoolExecutor)background).getQueue().size()<3){
+            boolean fast=primary||p.urgent||!p.applied.isEmpty()||(!fresh&&moved)||(fresh&&existing&&!routeChanged);
+            if(fast) {
+                if(recent.getQueue().remainingCapacity()>0)schedule(p,true);
+                else p.urgent=true;
+            } else if(queued<2&&background.getQueue().remainingCapacity()>0){
                 schedule(p,false);queued++;
             }
         }
@@ -195,11 +217,16 @@ public final class Zone {
     long lastWrite;
     long lastScan;
     int lastApplied,lastWaiting;
-    String lastState="";
+    String lastState="",lastReason="";
     void save()throws Exception {
         Exit e=exit;
         int active=0,waiting=0;
-        for(Page p:pages.values()){if(!p.applied.isEmpty())active++;if(!p.lastError.isEmpty())waiting++;}
+        String reason="";
+        for(Page p:pages.values()){
+            if(!p.applied.isEmpty())active++;
+            String failure=p.lastError;
+            if(!failure.isEmpty()){waiting++;reason=failure;}
+        }
         if(gate.active() && !status.startsWith("idle") && !status.equals("vpn")) {
             boolean scanning=false;
             for(Page p:pages.values())if(p.busy.get()){scanning=true;break;}
@@ -208,10 +235,11 @@ public final class Zone {
             lastScan=Exit.now();
             lastApplied=active;
             lastWaiting=waiting;
+            lastReason=reason;
         }
         JSONObject s=new JSONObject().put("pid",android.os.Process.myPid()).put("uid",android.os.Process.myUid())
             .put("status",status).put("home",gate.home()).put("requests",requests).put("geo",e.status).put("zone",e.zone)
-            .put("lastState",lastState).put("lastApplied",lastApplied).put("lastWaiting",lastWaiting)
+            .put("lastState",lastState).put("lastApplied",lastApplied).put("lastWaiting",lastWaiting).put("lastFailure",lastReason)
             .put("os",TimeZone.getDefault().getID()).put("active",active).put("retry",waiting)
             .put("changed",changed.get()).put("reset",reset.get()).put("error",error).put("checked",e.checked);
         String key=s.toString();
