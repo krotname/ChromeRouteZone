@@ -1,0 +1,89 @@
+{
+  "model": "Pixel 6 Pro",
+  "os": "Android 17",
+  "chrome": "158.0.8127.125",
+  "app": "2.1.0",
+  "mode": "magisk",
+  "brightness": "2 at home, not recorded away",
+  "signal": "Wi-Fi -64 dBm at home, disabled away",
+  "idle": [
+    {
+      "state": "background",
+      "screen": "on",
+      "seconds": 608,
+      "requests": [
+        1,
+        1
+      ],
+      "cycles": [
+        59,
+        59
+      ]
+    },
+    {
+      "state": "background",
+      "screen": "off",
+      "seconds": 610,
+      "requests": [
+        1,
+        1
+      ],
+      "cycles": [
+        59,
+        59
+      ]
+    },
+    {
+      "state": "closed",
+      "screen": "on",
+      "seconds": 607,
+      "requests": [
+        1,
+        1
+      ],
+      "cycles": [
+        59,
+        59
+      ]
+    },
+    {
+      "state": "closed",
+      "screen": "off",
+      "seconds": 611,
+      "requests": [
+        1,
+        1
+      ],
+      "cycles": [
+        59,
+        59
+      ]
+    },
+    {
+      "state": "away",
+      "screen": "on",
+      "seconds": 603,
+      "requests": [
+        4,
+        4
+      ],
+      "cycles": [
+        268,
+        268
+      ]
+    },
+    {
+      "state": "away",
+      "screen": "off",
+      "seconds": 603,
+      "requests": [
+        4,
+        4
+      ],
+      "cycles": [
+        268,
+        268
+      ]
+    }
+  ]
+}

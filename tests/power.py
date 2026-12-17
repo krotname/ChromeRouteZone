@@ -9,22 +9,30 @@ def require(value):
         raise ValueError("invalid or incomplete measurement")
 
 
-def report(data):
-    def number(n):
-        return type(n) in (float, int) and 0 <= n < float("inf")
-
+def metadata(data):
     for key in ("model", "os", "chrome", "app", "mode", "brightness", "signal"):
         require(str(data[key]).strip() and data[key] is not None)
     require(data["mode"] in ("wireless", "magisk"))
+
+
+def check_idle(data):
     states = {(s, screen) for s in ("away", "background", "closed") for screen in ("on", "off")}
     for row in data["idle"]:
         key = row["state"], row["screen"]
-        require(key in states and row["seconds"] >= 600)
+        seconds = row["seconds"]
+        require(key in states and type(seconds) in (int, float) and 600 <= seconds < float("inf"))
         states.remove(key)
         for counter in ("cycles", "requests"):
             a, b = row[counter]
-            require(type(a) is int and a >= 0 and a == b)
+            require(type(a) is type(b) is int and a >= 0 and a == b)
     require(not states)
+    return {"idle_intervals": len(data["idle"])}
+
+
+def check_abba(data):
+    def number(n):
+        return type(n) in (float, int) and 0 <= n < float("inf")
+
     results = {}
     for workload in ("idle", "browsing"):
         rows = data[workload + "ABBA"]
@@ -44,6 +52,19 @@ def report(data):
     return results
 
 
+def report(data, scope="full"):
+    metadata(data)
+    require(scope in ("full", "idle", "abba"))
+    if scope == "idle":
+        require("idleABBA" not in data and "browsingABBA" not in data)
+        return check_idle(data)
+    if scope == "abba":
+        require("idle" not in data)
+    else:
+        check_idle(data)
+    return check_abba(data)
+
+
 def test():
     data = dict(model="fixture", os="fixture", chrome="fixture", app="fixture", mode="wireless",
                 brightness=40, signal=-60)
@@ -54,6 +75,17 @@ def test():
                      for active in (True, False, False, True)]
     result = report(data)
     assert result["idle"]["rates_mAh_per_hour"] == [4]*4 and result["idle"]["overlapping_ranges"]
+    idle = {k: v for k, v in data.items() if not k.endswith("ABBA")}
+    abba = {k: v for k, v in data.items() if k != "idle"}
+    assert report(idle, "idle") == {"idle_intervals": 6}
+    assert report(abba, "abba") == result
+    for partial, scope in ((idle, "full"), (abba, "full"), (data, "idle"), (data, "abba")):
+        try:
+            report(partial, scope)
+        except (KeyError, ValueError):
+            pass
+        else:
+            raise AssertionError("wrong scope accepted")
     for row, field, bad in [(data["idle"][0], "cycles", [1, 2]), (data["idleABBA"][0], "powered", True),
                             (data["browsingABBA"][3], "enabled", False)]:
         old = row[field]
@@ -72,5 +104,18 @@ if __name__ == "__main__":
     if len(sys.argv) == 1:
         test()
     else:
-        with open(sys.argv[1], encoding="utf8") as source:
-            print(json.dumps(report(json.load(source)), indent=2))
+        import argparse
+
+        parser = argparse.ArgumentParser(description=__doc__)
+        parser.add_argument("path")
+        parser.add_argument("--scope", choices=("full", "idle", "abba"), default="full")
+        args = parser.parse_args()
+        with open(args.path, encoding="utf8") as source:
+            data = json.load(source)
+        try:
+            result = report(data, args.scope)
+        except (ValueError, KeyError, TypeError) as error:
+            parser.error("Invalid or incomplete %s measurement (%s)" % (args.scope, error))
+        if args.scope != "full":
+            result = dict(app=data["app"], mode=data["mode"], scope=args.scope, result=result)
+        print(json.dumps(result, indent=2))

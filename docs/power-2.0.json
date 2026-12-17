@@ -1,0 +1,85 @@
+{
+  "model": "Pixel 6 Pro",
+  "os": "Android 17",
+  "chrome": "158.0.8127.125",
+  "app": "2.0.0",
+  "mode": "magisk",
+  "brightness": 2,
+  "signal": "Wi-Fi -65 dBm idle, -64 dBm foreground",
+  "idleABBA": [
+    {
+      "enabled": true,
+      "powered": false,
+      "seconds": 120,
+      "charge_uAh": [
+        3794000,
+        3788000
+      ]
+    },
+    {
+      "enabled": false,
+      "powered": false,
+      "seconds": 120,
+      "charge_uAh": [
+        3788000,
+        3782000
+      ]
+    },
+    {
+      "enabled": false,
+      "powered": false,
+      "seconds": 120,
+      "charge_uAh": [
+        3782000,
+        3776000
+      ]
+    },
+    {
+      "enabled": true,
+      "powered": false,
+      "seconds": 120,
+      "charge_uAh": [
+        3776000,
+        3770000
+      ]
+    }
+  ],
+  "browsingABBA": [
+    {
+      "enabled": true,
+      "powered": false,
+      "seconds": 120,
+      "charge_uAh": [
+        3762000,
+        3746000
+      ]
+    },
+    {
+      "enabled": false,
+      "powered": false,
+      "seconds": 120,
+      "charge_uAh": [
+        3744000,
+        3726000
+      ]
+    },
+    {
+      "enabled": false,
+      "powered": false,
+      "seconds": 120,
+      "charge_uAh": [
+        3726000,
+        3710000
+      ]
+    },
+    {
+      "enabled": true,
+      "powered": false,
+      "seconds": 120,
+      "charge_uAh": [
+        3708000,
+        3692000
+      ]
+    }
+  ]
+}

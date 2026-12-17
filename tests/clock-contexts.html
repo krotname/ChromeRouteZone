@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>SplitTimeZone clock contexts</title>
+<body>
+<script>
+// All realms keep their first formatter. Each new sample also builds a fresh one.
+function clock() {
+  const dates = ['03-08T06:59','03-08T07:00','03-08T07:59','03-08T08:00',
+                 '11-01T05:59','11-01T06:00','11-01T06:59','11-01T07:00']
+    .map(d => new Date('2026-' + d + 'Z'));
+  const options = {hour:'2-digit', minute:'2-digit', hourCycle:'h23'};
+  const local = () => new Intl.DateTimeFormat('en-GB', options);
+  const cached = local();
+  const utc = new Intl.DateTimeFormat('en-GB', {...options, timeZone:'UTC'});
+  return () => {
+    const fresh = local();
+    return {
+      zone: fresh.resolvedOptions().timeZone,
+      cachedZone: cached.resolvedOptions().timeZone,
+      values: dates.map(d => [d.valueOf(), d.getTimezoneOffset(), fresh.format(d),
+                              cached.format(d), utc.format(d), d.getHours(), d.getMinutes(),
+                              new Date(+d).getHours(), new Date(+d).getMinutes()])
+    };
+  };
+}
+
+const readMain = clock();
+const first = readMain();
+</script>
+<h1>SplitTimeZone clock contexts</h1>
+<p>Read the same contexts again after changing or clearing the test time zone.
+Each row shows epoch milliseconds, offset in minutes, new formatter, original
+formatter, explicit UTC, local hour and minute for the original Date and for a new Date.</p>
+<button id="read" disabled>Read again</button>
+<pre id="output"></pre>
+<script>
+const same = document.createElement('iframe');
+same.hidden = true;
+document.body.append(same);
+const readSame = same.contentWindow.Function('return (' + clock + ')()')();
+
+// The sandbox gives this frame a separate opaque origin. It is not a second site.
+const isolated = document.createElement('iframe');
+isolated.hidden = true;
+isolated.setAttribute('sandbox', 'allow-scripts');
+const loaded = new Promise(resolve => isolated.onload = resolve);
+isolated.srcdoc = '<script>const read = (' + clock + `)();
+  addEventListener('message', event => {
+    if (event.source === parent && event.ports.length === 1)
+      event.ports[0].postMessage(read());
+  });<\/script>`;
+document.body.append(isolated);
+const code = 'const read = (' + clock + ')(); onmessage = e => e.ports[0].postMessage(read());';
+const url = URL.createObjectURL(new Blob([code], {type:'text/javascript'}));
+const worker = new Worker(url);
+URL.revokeObjectURL(url);
+
+function ask(send) {
+  return new Promise((resolve,reject) => {
+    const {port1, port2} = new MessageChannel();
+    const timer = setTimeout(() => {
+      port1.close();
+      reject(new Error('Clock sample timed out'));
+    }, 5000);
+    port1.onmessage = e => {
+      clearTimeout(timer);
+      port1.close();
+      resolve(e.data);
+    };
+    send(port2);
+  });
+}
+async function readContexts() {
+  await loaded;
+  const main = readMain();
+  const frame = readSame();
+  const [sandbox, thread] = await Promise.all([
+    ask(port => isolated.contentWindow.postMessage('read', '*', [port])),
+    ask(port => worker.postMessage('read', [port]))
+  ]);
+  return {first, main, frame, sandbox, worker:thread};
+}
+const output = document.querySelector('#output');
+const button = document.querySelector('#read');
+async function show() {
+  button.disabled = true;
+  try {
+    const result = await readContexts();
+    output.textContent = JSON.stringify(result, null, 2);
+    return result;
+  } catch (error) {
+    output.textContent = error.message;
+    throw error;
+  } finally {
+    button.disabled = false;
+  }
+}
+const initialSample = show();
+button.onclick = show;
+</script>
+</body>
+</html>

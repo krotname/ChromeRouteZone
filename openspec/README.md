@@ -8,7 +8,7 @@
 
 ## Что предлагается
 
-[Расширение набора клиентов](changes/expand-client-platforms/proposal.md) пока находится на стадии проектирования. [Архитектура](changes/expand-client-platforms/design.md) объясняет выбор общей кодовой базы. [Задачи](changes/expand-client-platforms/tasks.md) разделены по проверяемым результатам.
+[Расширение набора клиентов](changes/expand-client-platforms/proposal.md) реализовано частично. [Отчёт по релизам](../docs/release-2.1.ru.md) отделяет публичные пакеты от прототипов. Для оставшихся проверок выделены [Android](changes/verify-android-runtime/proposal.md), [браузеры](changes/verify-browser-clients/proposal.md) и [магазины](changes/verify-store-packages/proposal.md). [Архитектура](changes/expand-client-platforms/design.md) объясняет выбор общей кодовой базы. [Задачи](changes/expand-client-platforms/tasks.md) разделены по проверяемым результатам.
 
 | Контракт | Что определяет |
 | --- | --- |
