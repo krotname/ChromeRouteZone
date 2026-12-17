@@ -1,6 +1,6 @@
 # План развития SplitTimeZone
 
-[Состояние реализации и результаты испытаний](docs/platforms.ru.md) · [Список проверок](openspec/changes/expand-client-platforms/tasks.md)
+[Android 2.1.0 и CLI 1.1.0 на устройствах](docs/release-2.1.ru.md) · [Состояние платформ](docs/platforms.ru.md) · [Список проверок](openspec/changes/expand-client-platforms/tasks.md)
 
 [Установка](README.ru.md) · [Совместимость](#совместимость) · [Приоритеты](#приоритеты) · [Платформы и магазины](#платформы-и-каналы-выпуска) · [OpenSpec](openspec/README.md) · [Аналоги и спрос](#аналоги-и-спрос) · [История версий](CHANGELOG.md)
 
