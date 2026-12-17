@@ -18,6 +18,13 @@ final class Control {
 
     static void clear() { result = ""; }
 
+    // Service callbacks and activity attachment are serialized on the main looper.
+    static void wirelessChanged(String state) {
+        if (busy) return;
+        result = state;
+        if (listener != null) listener.render(state, false);
+    }
+
     static void attach(Listener view) {
         listener = view;
         view.render(WirelessService.started ? WirelessService.state : result, busy);
@@ -36,7 +43,7 @@ final class Control {
             try {
                 response = transact(app,action,names);
             } catch (Exception | LinkageError e) {
-                response = action.equals("pair")?"pair-error "+OnDevice.reason(e):"unknown";
+                response = action.equals("status")?"root-unavailable":action.equals("pair")?"pair-error "+OnDevice.reason(e):"unknown";
             }
             String snapshot = response;
             main.post(() -> {
@@ -86,6 +93,7 @@ final class Control {
             try (InputStream in=p.getInputStream()) {
                 String value = new String(in.readNBytes(2048),StandardCharsets.UTF_8).trim();
                 if (p.exitValue()==0) return action.equals("status") ? value : "";
+                if (action.equals("status")) return "root-unavailable";
                 if (value.equals("managed")) return "managed";
                 if (action.equals("apply") && p.exitValue()==3) return "wifi";
                 if (action.equals("resume") && p.exitValue()==4) return "empty";

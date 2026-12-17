@@ -3,25 +3,46 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SplitTimeZone</title>
 <link rel="stylesheet" href="popup.css">
-<header><strong>SplitTimeZone</strong><span id="mode">Diagnostics</span></header>
+<body>
+<header><img src="icon32.png" width="26" height="26" alt=""><strong>SplitTimeZone</strong>
+<span id="mode">Diagnostics</span></header>
+<nav aria-label="SplitTimeZone">
+<button id="readTab" aria-pressed="true" aria-controls="home"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="readName">Clock</span></button>
+<button id="rulesTab" aria-pressed="false" aria-controls="edit"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg><span id="settings">Rules</span></button>
+<button id="modelTab" aria-pressed="false" aria-controls="model"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4 19q0 2 2 2h12q2 0 2-2L14 9V3M7 14h10"/></svg><span id="modelName">Simulate</span></button>
+</nav>
 <main>
-<section aria-live="polite">
+<section id="home">
+<div class="reading" aria-live="polite">
 <h1 id="page">Page clock</h1>
 <output id="clock">—</output>
 <p id="match"></p>
 <p id="expected"></p>
+</div>
 <p id="hint"></p>
+<button class="primary" id="inspect"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 4v6h-6M20 9a8.5 8.5 0 1 0 0 7"/></svg><span id="inspectName">Read current tab</span></button>
 </section>
-<button id="inspect">Read current tab</button>
-<details>
-<summary id="settings">Local rules</summary>
+<section id="edit" hidden>
 <label for="rules" id="label">Profile JSON or one domain per line</label>
-<textarea id="rules" autocomplete="off" spellcheck="false" rows="7"></textarea>
-<label><input type="checkbox" id="legacy"> <span id="legacyLabel">Map domain list to A</span></label>
-<label for="snapshot" id="stateLabel">Optional snapshot JSON for simulation only (never saved)</label>
-<textarea id="snapshot" autocomplete="off" spellcheck="false" rows="3"></textarea>
-<button id="preview">Preview</button>
+<textarea id="rules" autocomplete="off" spellcheck="false" rows="6"></textarea>
+<label class="check"><input type="checkbox" id="legacy"> <span id="legacyLabel">Map domain list to A</span></label>
+<p id="notice" role="status"></p>
+<button class="primary" id="preview">Preview</button>
+</section>
+<section id="review" hidden>
+<h1 id="reviewTitle">Changes</h1>
 <pre id="changes" aria-live="polite"></pre>
-<button id="save" disabled>Save rules</button>
-</details>
-</main><script type="module" src="popup.mjs"></script></html>
+<div class="pager">
+<button id="prev" aria-label="Previous change"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+<output id="position"></output>
+<button id="next" aria-label="Next change"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+</div>
+<div class="pair"><button id="revise">Edit</button><button class="primary" id="save" disabled>Save rules</button></div>
+</section>
+<section id="model" hidden>
+<label for="snapshot" id="stateLabel">Optional snapshot JSON for simulation only (never saved)</label>
+<textarea id="snapshot" autocomplete="off" spellcheck="false" rows="6"></textarea>
+<div class="pair"><button id="clear">Clear</button><button class="primary" id="simulate">Compare</button></div>
+</section>
+</main>
+<script type="module" src="popup.mjs"></script></body></html>

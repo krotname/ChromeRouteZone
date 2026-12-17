@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.0 · 2026-12-17
+
+- Android now has four compact views with accessible icons. Home shows the device clock and the last known exit. Reports and the profile preview have page controls.
+- Refresh root status on return and show an unavailable status when the permission check fails. Wireless debugging reports changes to the open screen without polling.
+- Keep the active mode until the service is stopped. Confirm removal of root startup separately.
+- The experimental browser panel (0.3.0) separates reading, import review and simulation. Browse changes in pages. No additional permissions in the distributed extension.
+- Added isolated browser integration tests. See [test scope](docs/platforms.ru.md).
+
 ## 2.1.1 · 2026-12-17
 
 - Limit the fast queue to 12 pending tasks and the background queue to three. On overload, rescan deferred tabs against their latest address.

@@ -18,6 +18,12 @@ public final class WirelessService extends Service {
     private static final String CHANNEL = "wireless";
     static volatile String state = "stopped";
     static volatile boolean started;
+
+    private void publish(String value) {
+        if (state.equals(value)) return;
+        state=value;
+        Control.wirelessChanged(value);
+    }
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newCachedThreadPool();
     private ConnectivityManager cm;
@@ -112,7 +118,7 @@ public final class WirelessService extends Service {
         if(current!=null){ current.cancel(); current=null; }
         network=null;
         gateway="";
-        state=status;
+        publish(status);
     }
 
     private void inspect(){
@@ -129,7 +135,7 @@ public final class WirelessService extends Service {
         retried=false;
         network=n;
         gateway=ip;
-        if(pending==null && !prefs.getString("home","").startsWith(ip+" ")) {state="away";return;}
+        if(pending==null && !prefs.getString("home","").startsWith(ip+" ")) {publish("away");return;}
         int port=requestedPort;
         requestedPort=0;
         if(port>0) begin(port);
@@ -145,7 +151,7 @@ public final class WirelessService extends Service {
     // Discovery is bounded and only follows a network event or an explicit resume.
     private void discover(){
         stopDiscovery();
-        state="connecting";
+        publish("connecting");
         final int epoch=generation;
         discovery=new NsdManager.DiscoveryListener(){
             public void onDiscoveryStarted(String s){}
@@ -153,7 +159,7 @@ public final class WirelessService extends Service {
             public void onStopDiscoveryFailed(String s,int e){}
             public void onServiceLost(NsdServiceInfo i){}
             public void onStartDiscoveryFailed(String s,int e){
-                main.post(()->{if(discovery==this){stopDiscovery();state="port";}});
+                main.post(()->{if(discovery==this){stopDiscovery();publish("port");}});
             }
             public void onServiceFound(NsdServiceInfo i){
                 main.post(()->{
@@ -181,9 +187,9 @@ public final class WirelessService extends Service {
             }
         };
         try{nsd.discoverServices("_adb-tls-connect._tcp.",NsdManager.PROTOCOL_DNS_SD,discovery);}
-        catch(RuntimeException e){stopDiscovery();state="port";return;}
+        catch(RuntimeException e){stopDiscovery();publish("port");return;}
         NsdManager.DiscoveryListener active=discovery;
-        main.postDelayed(()->{if(discovery==active){stopDiscovery();state="port";}},20000);
+        main.postDelayed(()->{if(discovery==active){stopDiscovery();publish("port");}},20000);
     }
 
     private void begin(int port){
@@ -191,7 +197,7 @@ public final class WirelessService extends Service {
         current=a;
         io.execute(a);
         main.postDelayed(()->{
-            if(current==a && !a.ready) { current=null; a.cancel();state="port"; }
+            if(current==a && !a.ready) { current=null; a.cancel();publish("port"); }
         },16000);
     }
 
@@ -262,7 +268,7 @@ public final class WirelessService extends Service {
                     Zone z=new Zone(dir.getPath(),dir.getPath());
                     zone=z;
                     z.transport=client;
-                    z.publish=value->main.post(()->{if(current==this)state=value;});
+                    z.publish=value->main.post(()->{if(current==this)publish(value);});
                     loop=new Thread(()->{
                         try{z.run();}catch(Exception ignored){}
                         finally{try{observer.close();}catch(IOException ignored){}}
@@ -287,7 +293,7 @@ public final class WirelessService extends Service {
                     if(current!=this)return;
                     current=null;
                     cancel();
-                    state=end;
+                    publish(end);
                     if(ready && !retried && !stopped && wifi.equals(cm.getActiveNetwork())) {retried=true;discover();}
                 });
             }

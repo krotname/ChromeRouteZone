@@ -126,6 +126,15 @@ public final class AndroidLoadTest implements Chrome.Transport {
             z.scan(); hold.countDown(); hold=null;
             if(baseline)return;
             check(stale==0 && queued<=16,"backlog");
+            // Retired pages are no longer visible to waitIdle. Their mock close()
+            // removes the override by ID. Do not reuse an ID until that work ends.
+            long submitted=pool.getTaskCount(), end=Exit.now()+15000;
+            while(pool.getCompletedTaskCount()<submitted) {
+                check(Exit.now()<end,"retired tasks");
+                Thread.sleep(4);
+            }
+            check(live.get()==0 && overrides.isEmpty(),"retired connections");
+            System.out.println("retired live=0");
             for(int round=0;round<40;round++) {
                 tabs=new JSONArray();
                 for(int i=1;i<=128;i++)tabs.put(tab(i,(i+round)%2==0));
@@ -136,7 +145,11 @@ public final class AndroidLoadTest implements Chrome.Transport {
                     z.scan(); waitIdle(z);
                     if(overrides.size()==64 && z.pages.values().stream().noneMatch(p->p.due==0))break;
                 }
-                check(z.pages.size()==129 && overrides.size()==64,"drain "+round);
+                check(z.pages.size()==129 && overrides.size()==64,"drain "+round+
+                    " pages="+z.pages.size()+" overrides="+overrides.size()+" live="+live.get()+
+                    " applied="+z.pages.values().stream().filter(p->!p.applied.isEmpty()).count()+
+                    " pending="+z.pages.values().stream().filter(p->p.due==0).count()+
+                    " failure="+z.lastFailure);
                 for(int i=1;i<=128;i++)check(((i+round)%2==0)==z.exit.zone.equals(overrides.get(""+i)),"split "+i);
             }
             z.exit.checked=0; z.scan(); waitIdle(z);

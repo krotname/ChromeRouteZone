@@ -2,17 +2,17 @@
 
 [Download CLI 1.1.0](https://github.com/krotname/SplitTimeZone/releases/tag/cli-v1.1.0) · [CLI usage](portable/README.md) · [Experimental clients and validation (RU)](docs/platforms.ru.md)
 
-**English** · [Русский](README.ru.md) · [Roadmap (RU)](ROADMAP.ru.md) · [Download APK](https://github.com/krotname/SplitTimeZone/releases/download/v2.1.1/SplitTimeZone-2.1.1.apk) · [Release notes](https://github.com/krotname/SplitTimeZone/releases/latest)
+**English** · [Русский](README.ru.md) · [Roadmap (RU)](ROADMAP.ru.md) · [Download APK](https://github.com/krotname/SplitTimeZone/releases/download/v2.2.0/SplitTimeZone-2.2.0.apk) · [Release notes](https://github.com/krotname/SplitTimeZone/releases/latest)
 
 SplitTimeZone gives selected Chrome tabs the time zone of your home proxy exit. The Android clock and other domains keep the device time zone. It runs on the phone and needs no USB connection or desktop companion.
 
-**2.1.1** limits pending work when Chrome restores tabs. A retry now shows the failed operation. The current pause and the last scan appear separately. Test domain rules offline or preview your list as a v1 profile for exit A. Select and copy the preview only if you want to use it elsewhere. Updating never creates an active profile automatically. Android still verifies one exit. A page can read time before the assignment.
+**2.2.0** puts the Android clock and the last verified exit clock on **Home**. Use **Rules** to check a draft domain offline or preview the list as a v1 profile for exit A. Long reports have page controls. Editing a draft does not apply it. Android verifies one exit at a time. Pages can read time before a zone is assigned.
 
 [Distribution and privacy checks (RU)](docs/channels.ru.md)
 
 ![Two tabs at the same instant, one using Android time and one using the exit time](docs/splittimezone.svg)
 
-**Check status** shows the last exit zone, Android time zone and scan counts. It never starts a background refresh. Use **Appearance** and **Language** to override the system defaults for this app. The domain field keeps unfinished edits when you rotate or resize the window. Only confirmed settings affect the worker.
+Tap the refresh icon to read the service status or the info icon for scan counts. While the app is visible, wireless mode reports changes without a timer. Use **Appearance** and **Language** to override the system defaults for this app. The domain field keeps unfinished edits when you rotate or resize the window. Only confirmed settings affect the worker.
 
 ## Before installing
 
@@ -24,11 +24,11 @@ Your router must already send the listed domains and the exit checks through the
 
 1. Download the signed APK from [GitHub Releases](https://github.com/krotname/SplitTimeZone/releases/latest). Check the published SHA-256 before installing.
 2. Join your home Wi-Fi. In Android Developer options, enable Wireless debugging. Keep the settings page and SplitTimeZone open side by side in split screen.
-3. Tap **Pair this phone** in SplitTimeZone and **Pair device with pairing code** in Settings. Enter the pairing port and the six-digit code. The main settings page shows a different port for connections. Only fill in the optional connection port if discovery fails.
-4. Enter the proxied hostnames, one per line. For example, `example.org` includes `www.example.org`. Tap **Use this Wi-Fi** and allow notifications to see the stop button.
-5. Open Chrome and allow time for the first exit check. Reload a page if it cached the device zone. To inspect counters, use **Check status**. Opening SplitTimeZone backgrounds Chrome.
+3. Tap **Service → Pair phone** in SplitTimeZone and **Pair device with pairing code** in Settings. Enter the pairing port and the six-digit code. The main settings page shows a different port for connections. Only fill in the optional connection port if discovery fails.
+4. In **Rules**, enter the proxied hostnames, one per line. For example, `example.org` includes `www.example.org`. Tap **Use this Wi-Fi** and allow notifications to see the stop button.
+5. Open Chrome and allow time for the first exit check. Reload a page if it cached the device zone. To inspect counters, use **Home → Details**. Opening SplitTimeZone backgrounds Chrome.
 
-With root, grant SplitTimeZone access in Magisk or KernelSU, then turn on **Root (Magisk / KernelSU)** and enter your domains. Skip pairing. Confirm the startup prompt. Stop the active mode before switching.
+With root, grant SplitTimeZone access in Magisk or KernelSU, then turn on **Service → Root** and enter your domains. Skip pairing. Confirm the startup prompt. Stop the active mode before switching.
 
 | Phone state | What happens |
 | --- | --- |
@@ -37,7 +37,7 @@ With root, grant SplitTimeZone access in Magisk or KernelSU, then turn on **Root
 | Another gateway or mobile data | Removes overrides and waits for a network event |
 | Back at home | Resumes with Chrome in front if the service and its debugging connection are available |
 
-Wireless mode runs a foreground service with a stop control. Android can turn off wireless debugging after a network change or reboot. If this happens, enable it again on trusted Wi-Fi and tap **Resume saved settings**. After a restart, start the service manually. You do not need a computer or Shizuku.
+Wireless mode runs a foreground service with a stop control. Android can turn off wireless debugging after a network change or reboot. If this happens, enable it again on trusted Wi-Fi and tap **Home → Resume**. After a restart, start the service manually. You do not need a computer or Shizuku.
 
 ## What stays on the phone
 
